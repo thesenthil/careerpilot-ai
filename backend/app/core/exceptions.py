@@ -61,6 +61,42 @@ class NotFoundError(AppError):
         )
 
 
+class ForbiddenError(AppError):
+    """Raised when an action lacks explicit user consent or authorization."""
+
+    def __init__(self, detail: str = "Action not permitted.") -> None:
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN,
+            title="Forbidden",
+            detail=detail,
+            error_type="https://careerpilot.ai/errors/forbidden",
+        )
+
+
+class RateLimitError(AppError):
+    """Raised when per-user rate limit or upstream AI quota is exhausted."""
+
+    def __init__(self, detail: str = "Rate limit exceeded. Please try again shortly.") -> None:
+        super().__init__(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            title="Too Many Requests",
+            detail=detail,
+            error_type="https://careerpilot.ai/errors/rate-limit",
+        )
+
+
+class ServiceUnavailableError(AppError):
+    """Raised when an external AI or downstream dependency is unconfigured or unavailable."""
+
+    def __init__(self, detail: str = "AI service is currently unavailable.") -> None:
+        super().__init__(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            title="Service Unavailable",
+            detail=detail,
+            error_type="https://careerpilot.ai/errors/service-unavailable",
+        )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Register RFC 7807 JSON handlers on the FastAPI app."""
 

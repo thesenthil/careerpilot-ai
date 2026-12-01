@@ -80,4 +80,14 @@ export const authApi = {
       body: JSON.stringify(payload),
     });
   },
+
+  async aiStatus(): Promise<{
+    provider: string;
+    configured: boolean;
+    fast_model: string;
+    reasoning_model: string;
+    ai_consent_granted: boolean;
+  }> {
+    return apiRequest("/api/v1/ai/status");
+  },
 };

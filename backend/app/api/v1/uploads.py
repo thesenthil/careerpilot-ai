@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.gateway import AIGateway
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
 from app.core.security import get_current_user
@@ -74,6 +75,22 @@ async def update_parsed_draft(
     """Save user edits to the parsed resume draft."""
     item = await ResumeUploadService(session, settings).update_draft(
         user_id=current_user.id, upload_id=upload_id, payload=payload
+    )
+    return UploadedResumeDetailOut.model_validate(item)
+
+
+@router.post("/{upload_id}/ai-parse", response_model=UploadedResumeDetailOut)
+async def ai_parse_upload(
+    upload_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> UploadedResumeDetailOut:
+    """Enhance parsed resume fields via AIGateway (requires ai_processing consent)."""
+    item = await ResumeUploadService(session, settings).ai_assist_parse(
+        user_id=current_user.id,
+        upload_id=upload_id,
+        gateway=AIGateway(settings),
     )
     return UploadedResumeDetailOut.model_validate(item)
 

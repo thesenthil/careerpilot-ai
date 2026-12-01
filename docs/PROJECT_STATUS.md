@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-01  
-> **Current Phase:** Phase 2C — Gemini AI Gateway (In Progress on `feature/phase-2-resume-ats`)  
-> **Status:** 🟢 Phase 2B Complete (`phase-2b-resume-upload-complete`) · Implementing Phase 2C
+> **Current Phase:** Phase 2D — AI Resume Builder & Templates (In Progress on `feature/phase-2-resume-ats`)  
+> **Status:** 🟢 Phase 2C Complete (`phase-2c-gemini-gateway-complete`) · Implementing Phase 2D
 
 ---
 
@@ -13,9 +13,9 @@
 | **Phase 0** | Requirements, Reference Audit, Architecture & Docs | 🟢 **Complete** | All 17 deliverables written in `/docs`, `README.md`, `AGENTS.md` | `README.md`, `AGENTS.md`, `docs/*.md` |
 | **Phase 1** | Foundation Monorepo, Auth, DB Migrations, Theme & Shell | 🟢 **Complete** | `2f9855c` (`phase-1-foundation-complete`) verified end-to-end | `backend/`, `frontend/`, `docker-compose.yml` |
 | **Phase 2A** | Master Profile Extensions & DB Migrations | 🟢 **Complete** | `a3a9faa` (`phase-2a-master-profile-complete`) · Migration `0002` + tests | `profile/` extensions, `/profile` UI |
-| **Phase 2B** | Resume Upload & Deterministic Parsing | 🟢 **Complete** | Migration `0003` + `PyMuPDF`/`python-docx` parser + upload security & IDOR tests (`5/5`) | `adapters/documents/`, `modules/resume/`, `/resumes/upload` |
-| **Phase 2C** | Gemini AI Gateway | 🟡 **In Progress** | Official Gemini model check, `google-genai`, Pydantic JSON, rate limits, offline mocks | `ai/gateway.py` |
-| **Phase 2D** | AI Resume Builder & 4 ATS Templates | ⚪ Pending | Split editor, 4 templates, autosave, undo/redo, versions, truth-guarded AI | `/resumes` workspace |
+| **Phase 2B** | Resume Upload & Deterministic Parsing | 🟢 **Complete** | `b7f496e` (`phase-2b-resume-upload-complete`) · Migration `0003` + upload security & IDOR tests | `adapters/documents/`, `modules/resume/`, `/resumes/upload` |
+| **Phase 2C** | Gemini AI Gateway | 🟢 **Complete** | Verified `gemini-3.5-flash-lite` & `gemini-3.8-flash` via official docs; `google-genai`, Pydantic JSON, Redis/memory rate limits, consent checks, `10/10` offline tests *(live key verification pending user `GEMINI_API_KEY`)* | `ai/gateway.py`, `ai/schemas.py`, `ai/rate_limiter.py`, `/api/v1/ai/status` |
+| **Phase 2D** | AI Resume Builder & 4 ATS Templates | 🟡 **In Progress** | Split editor, 4 templates, autosave, undo/redo, versions, truth-guarded AI | `/resumes` workspace |
 | **Phase 2E** | PDF & DOCX Document Export | ⚪ Pending | Selectable-text PDF + DOCX single-source export & parity verification | Export service |
 | **Phase 2F** | Hybrid ATS Resume Analyzer | ⚪ Pending | Deterministic + evidence AI scoring, diffs, score history, comparison | `/ats` workspace |
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | ⚪ Pending | Full workflow + live Postgres + browser screenshots + docs | Release readiness |

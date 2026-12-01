@@ -89,4 +89,10 @@ export const uploadsApi = {
       method: "DELETE",
     });
   },
+
+  async aiParse(uploadId: string): Promise<UploadedResumeDetail> {
+    return apiRequest<UploadedResumeDetail>(`/api/v1/uploads/${uploadId}/ai-parse`, {
+      method: "POST",
+    });
+  },
 };

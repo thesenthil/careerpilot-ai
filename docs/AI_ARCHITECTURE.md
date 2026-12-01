@@ -10,8 +10,8 @@ All LLM operations pass through a single boundary: `backend/app/ai/gateway.py` (
 flowchart LR
     Svc["Domain Services\n(ATS, JD Decoder, Interviewer, Assistant)"]
     GW["AIGateway\n(Schema Enforcement · Retries · Trace Telemetry · Budget Caps)"]
-    TierFast["Fast Tier\n(gemini-2.5-flash / gpt-4o-mini / local 8B)"]
-    TierDeep["Reasoning/Writing Tier\n(gemini-2.5-pro / claude-sonnet / gpt-4o)"]
+    TierFast["Fast Tier\n(gemini-3.5-flash-lite / gpt-4o-mini / local 8B)"]
+    TierDeep["Reasoning/Writing Tier\n(gemini-3.8-flash / gpt-4o / local)"]
     Emb["Embedding Service\n(SentenceTransformers local / text-embedding)"]
 
     Svc -->|Pydantic ResponseModel + PromptSpec| GW

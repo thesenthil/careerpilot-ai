@@ -38,12 +38,26 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     upload_storage_dir: str = "./data/uploads"
+    export_storage_dir: str = "./data/exports"
     max_resume_upload_bytes: int = 5 * 1024 * 1024
 
-    ai_provider: Literal["gemini", "openai", "anthropic", "local"] = "gemini"
+    # AI Gateway (Gemini default using active Dec 2026 Free-Tier-compatible models)
+    ai_provider: Literal["gemini", "openai", "local"] = "gemini"
     gemini_api_key: str = ""
-    gemini_model_fast: str = "gemini-2.5-flash"
-    gemini_model_reasoning: str = "gemini-2.5-pro"
+    gemini_model_fast: str = "gemini-3.5-flash-lite"
+    gemini_model_reasoning: str = "gemini-3.8-flash"
+
+    # Future OpenAI / Ollama OpenAI-compatible settings
+    openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model_fast: str = "gpt-4o-mini"
+    openai_model_reasoning: str = "gpt-4o"
+    local_llm_base_url: str = "http://localhost:11434/v1"
+    local_llm_model: str = "llama3.1:8b"
+
+    ai_timeout_seconds: float = 30.0
+    ai_max_retries: int = 2
+    ai_rate_limit_per_minute: int = 20
 
     @computed_field  # type: ignore[prop-decorator]
     @property

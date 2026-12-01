@@ -40,6 +40,7 @@ export default function ResumeUploadPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [aiParsing, setAiParsing] = useState(false);
   const [applying, setApplying] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -143,6 +144,30 @@ export default function ResumeUploadPage() {
       });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleAiParse() {
+    if (!selected) return;
+    setAiParsing(true);
+    setFeedback(null);
+    try {
+      const updated = await uploadsApi.aiParse(selected.id);
+      setSelected(updated);
+      setDraft(updated.parsed_draft_json);
+      await loadData();
+      setFeedback({
+        variant: "success",
+        message: "AI-assisted extraction complete. Verify all fields before importing.",
+      });
+    } catch (err) {
+      setFeedback({
+        variant: "error",
+        message: err instanceof ApiError ? err.message : "AI extraction unavailable.",
+        traceId: err instanceof ApiError ? err.traceId : undefined,
+      });
+    } finally {
+      setAiParsing(false);
     }
   }
 
@@ -461,10 +486,15 @@ export default function ResumeUploadPage() {
               </details>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 pt-4 dark:border-white/10">
-                <Button variant="secondary" onClick={handleSaveDraft} disabled={saving}>
-                  <Save className="h-4 w-4" />
-                  {saving ? "Saving..." : "Save Draft Edits"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={handleSaveDraft} disabled={saving}>
+                    <Save className="h-4 w-4" />
+                    {saving ? "Saving..." : "Save Draft Edits"}
+                  </Button>
+                  <Button variant="outline" onClick={handleAiParse} disabled={aiParsing}>
+                    {aiParsing ? "Running AI Parse..." : "AI Refine Parse"}
+                  </Button>
+                </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <select

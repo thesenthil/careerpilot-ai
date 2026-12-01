@@ -124,6 +124,7 @@ class AuthRepository:
         action: str,
         resource_type: str,
         resource_id: uuid.UUID | None = None,
+        metadata_json: dict[str, object] | None = None,
     ) -> None:
         """Write a PII-free audit entry."""
         entry = AuditLog(
@@ -132,7 +133,7 @@ class AuthRepository:
             action=action,
             resource_type=resource_type,
             resource_id=resource_id,
-            metadata_json={},
+            metadata_json=metadata_json or {},
         )
         self._session.add(entry)
         await self._session.flush()
