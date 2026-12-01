@@ -28,7 +28,10 @@ from app.modules.auth.repository import AuthRepository
 
 _logger = get_logger("careerpilot.ai.gateway")
 _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
-_SECRET_RE = re.compile(r"(AIza[0-9A-Za-z_-]{16,}|sk-[0-9A-Za-z_-]{16,}|key=[0-9A-Za-z_-]{10,})")
+_SECRET_RE = re.compile(
+    r"(AIza[0-9A-Za-z_-]{16,}|sk-[0-9A-Za-z_-]{16,}|gh[pousr]_[0-9A-Za-z_]{16,}"
+    r"|github_pat_[0-9A-Za-z_]{16,}|key=[0-9A-Za-z_-]{10,}|Bearer\s+[A-Za-z0-9._-]{20,})"
+)
 
 
 def redact_secrets(text: str) -> str:

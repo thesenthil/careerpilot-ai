@@ -65,6 +65,14 @@ class Settings(BaseSettings):
     ai_max_retries: int = 2
     ai_rate_limit_per_minute: int = 20
 
+    # GitHub Public REST Intelligence (backend-only optional PAT for higher rate limits)
+    github_api_base_url: str = "https://api.github.com"
+    github_api_token: str = ""
+    github_max_repos: int = 12
+    github_max_files_per_repo: int = 8
+    github_max_file_bytes: int = 40_000
+    github_max_total_bytes_per_repo: int = 120_000
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def cors_origins_list(self) -> list[str]:

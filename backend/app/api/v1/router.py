@@ -8,6 +8,7 @@ from app.api.v1 import (
     ats,
     auth,
     copilot,
+    github,
     health,
     jobs,
     profiles,
@@ -28,3 +29,4 @@ api_router.include_router(ats.router)
 api_router.include_router(jobs.router)
 api_router.include_router(copilot.router)
 api_router.include_router(applications.router)
+api_router.include_router(github.router)

@@ -6,6 +6,7 @@ from pathlib import Path
 import app.modules.applications.models  # noqa: F401
 import app.modules.ats.models  # noqa: F401
 import app.modules.auth.models  # noqa: F401
+import app.modules.github.models  # noqa: F401
 import app.modules.jobs.models  # noqa: F401
 import app.modules.profile.models  # noqa: F401
 import app.modules.resume.models  # noqa: F401
