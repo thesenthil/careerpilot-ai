@@ -1,0 +1,143 @@
+"""Jobs ingestion, SSRF-safe URL import, and JD Decoder API endpoints."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.gateway import AIGateway
+from app.core.config import Settings, get_settings
+from app.core.db import get_db_session
+from app.core.security import get_current_user
+from app.modules.auth.models import User
+from app.modules.jobs.schemas import (
+    JDDecodingOut,
+    JobDecodeRequest,
+    JobPostingCreateRequest,
+    JobPostingDetailOut,
+    JobPostingSummaryOut,
+    JobURLImportRequest,
+)
+from app.modules.jobs.service import JobsService
+
+router = APIRouter(prefix="/jobs", tags=["jobs"])
+
+
+def get_ai_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> AIGateway:
+    """Dependency-injectable AIGateway (overridden in offline tests)."""
+    return AIGateway(settings)
+
+
+class ToggleSaveRequest(BaseModel):
+    is_saved: bool
+
+
+@router.get("", response_model=list[JobPostingSummaryOut])
+async def list_jobs(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    q: str = Query(default=""),
+    saved_only: bool = Query(default=False),
+    work_mode: str = Query(default=""),
+    employment_type: str = Query(default=""),
+    india_friendly: bool = Query(default=False),
+    fresher_friendly: bool = Query(default=False),
+) -> list[JobPostingSummaryOut]:
+    jobs = await JobsService(session, settings).list_jobs(
+        user_id=current_user.id,
+        q=q,
+        saved_only=saved_only,
+        work_mode=work_mode,
+        employment_type=employment_type,
+        india_friendly=india_friendly,
+        fresher_friendly=fresher_friendly,
+    )
+    return [JobPostingSummaryOut.model_validate(j) for j in jobs]
+
+
+@router.post("", response_model=JobPostingDetailOut, status_code=status.HTTP_201_CREATED)
+async def create_job(
+    payload: JobPostingCreateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
+) -> JobPostingDetailOut:
+    created = await JobsService(session, settings).create_manual_job(
+        user_id=current_user.id, payload=payload, gateway=gateway
+    )
+    return JobPostingDetailOut.model_validate(created)
+
+
+@router.post(
+    "/import-url", response_model=JobPostingDetailOut, status_code=status.HTTP_201_CREATED
+)
+async def import_job_url(
+    payload: JobURLImportRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
+) -> JobPostingDetailOut:
+    imported = await JobsService(session, settings).import_from_url(
+        user_id=current_user.id, payload=payload, gateway=gateway
+    )
+    return JobPostingDetailOut.model_validate(imported)
+
+
+@router.get("/{job_id}", response_model=JobPostingDetailOut)
+async def get_job(
+    job_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    track_view: bool = Query(default=True),
+) -> JobPostingDetailOut:
+    job = await JobsService(session, settings).get_job(
+        user_id=current_user.id, job_id=job_id, mark_viewed=track_view
+    )
+    return JobPostingDetailOut.model_validate(job)
+
+
+@router.patch("/{job_id}/save", response_model=JobPostingSummaryOut)
+async def toggle_save_job(
+    job_id: uuid.UUID,
+    payload: ToggleSaveRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> JobPostingSummaryOut:
+    updated = await JobsService(session, settings).toggle_save(
+        user_id=current_user.id, job_id=job_id, is_saved=payload.is_saved
+    )
+    return JobPostingSummaryOut.model_validate(updated)
+
+
+@router.post("/{job_id}/decode", response_model=JDDecodingOut)
+async def decode_job_posting(
+    job_id: uuid.UUID,
+    payload: JobDecodeRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
+) -> JDDecodingOut:
+    decoded = await JobsService(session, settings).decode_job(
+        user_id=current_user.id, job_id=job_id, use_ai=payload.use_ai, gateway=gateway
+    )
+    return JDDecodingOut.model_validate(decoded)
+
+
+@router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_job(
+    job_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    await JobsService(session, settings).delete_job(user_id=current_user.id, job_id=job_id)

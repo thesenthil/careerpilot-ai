@@ -152,3 +152,22 @@ class ParsedResumeAI(BaseModel):
     certifications: list[ParsedCertificationAI] = Field(default_factory=list)
     achievements: list[ParsedAchievementAI] = Field(default_factory=list)
     languages: list[ParsedLanguageAI] = Field(default_factory=list)
+
+
+class DecodedJDTermAI(BaseModel):
+    term: str
+    plain_english: str
+    evidence_quote: str = ""
+
+
+class DecodedJDAI(BaseModel):
+    """Structured JD analysis (Phase 3A); salary remains omitted if unstated."""
+
+    seniority_label: str = "entry"
+    eligibility_summary: str = ""
+    must_have_skills: list[str] = Field(default_factory=list)
+    nice_to_have_skills: list[str] = Field(default_factory=list)
+    responsibilities: list[str] = Field(default_factory=list)
+    terminology_explained: list[DecodedJDTermAI] = Field(default_factory=list)
+    interview_topics: list[str] = Field(default_factory=list)
+    red_flags: list[str] = Field(default_factory=list)

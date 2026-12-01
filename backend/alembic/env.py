@@ -5,6 +5,7 @@ from logging.config import fileConfig
 
 import app.modules.ats.models  # noqa: F401
 import app.modules.auth.models  # noqa: F401
+import app.modules.jobs.models  # noqa: F401
 import app.modules.profile.models  # noqa: F401
 import app.modules.resume.models  # noqa: F401
 from alembic import context

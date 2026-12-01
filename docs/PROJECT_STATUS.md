@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-01  
-> **Current Phase:** Phase 2 Complete & Live Gemini Verified (`phase-2-live-ai-verified` on `feature/phase-2-resume-ats`) — Ready for Phase 3 Review & Approval  
-> **Status:** 🟢 Phase 2 (2A–2G) + Live Gemini Verification Complete (`gemini-3.5-flash-lite` & `gemini-3.8-flash`, zero paid billing)
+> **Current Phase:** Phase 3B — Real Job Discovery Adapters (In Progress on `feature/phase-3-job-matching-copilot` · Phase 3A Complete)  
+> **Status:** 🟢 Phase 2 Live AI Verified (`3b645a2`) · 🟢 Phase 3A Complete (`0006_phase3a_jobs_jd`)
 
 ---
 
@@ -19,7 +19,7 @@
 | **Phase 2E** | PDF & DOCX Document Export | 🟢 **Complete** | Single-source `python-docx` + PyMuPDF Story selectable-text PDF across all 4 templates, multi-page flow, text-layer parity verification, IDOR checks (`14/14` tests pass) | `adapters/documents/exporter.py`, `/resumes/{id}/export` |
 | **Phase 2F** | Hybrid ATS Resume Analyzer | 🟢 **Complete** | Migration `0005` on PostgreSQL, deterministic 10-category scoring + evidence citations + optional consent-gated Gemini review + safe apply & before/after compare (`16/16` backend tests pass) | `modules/ats/`, `/ats` workspace |
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
-| **Phase 3** | JD Decoder, Job Matching & AI Application Copilot | ⚪ Pending | JD parser schema tests, matcher scoring, Kanban tracker | Module 3 + JD Decoder, Application Copilot |
+| **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟡 **In Progress** | **3A Complete** (`0006_phase3a_jobs_jd`, SSRF URL import, hybrid JD decoder, `test_jobs_decoder.py` 3/3 pass); building **3B Real Job Discovery** | `adapters/jobs/`, `modules/jobs/` |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | ⚪ Pending | GitHub API mock tests, gap graph, RAG roadmap tests | Modules 6, 7 + GitHub Analyzer |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |
 | **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |

@@ -1,4 +1,5 @@
 """Single-source DOCX & selectable-text PDF exporter with PyMuPDF parity verification."""
+# mypy: disable-error-code="no-untyped-call"
 
 from __future__ import annotations
 
@@ -451,9 +452,9 @@ def render_resume_pdf(
         content=content,
     )
     buf = io.BytesIO()
-    story = pymupdf.Story(html_src)  # type: ignore[no-untyped-call]
-    writer = pymupdf.DocumentWriter(buf)  # type: ignore[no-untyped-call]
-    mediabox = pymupdf.paper_rect("letter")  # type: ignore[no-untyped-call]
+    story = pymupdf.Story(html_src)
+    writer = pymupdf.DocumentWriter(buf)
+    mediabox = pymupdf.paper_rect("letter")
     where = mediabox + (43.2, 43.2, -43.2, -43.2)  # 0.6in uniform margins
 
     more = True
@@ -467,7 +468,7 @@ def render_resume_pdf(
     writer.close()
 
     # Stamp clean metadata onto output PDF via PyMuPDF
-    pdf_doc = pymupdf.open(stream=buf.getvalue(), filetype="pdf")  # type: ignore[no-untyped-call]
+    pdf_doc = pymupdf.open(stream=buf.getvalue(), filetype="pdf")
     try:
         pdf_doc.set_metadata(
             {
@@ -487,7 +488,7 @@ def _extract_docx_text(docx_bytes: bytes) -> str:
 
 
 def _extract_pdf_text_and_pages(pdf_bytes: bytes) -> tuple[str, int]:
-    doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")  # type: ignore[no-untyped-call]
+    doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     try:
         pages = int(doc.page_count)
         chunks = [str(doc[idx].get_text("text")) for idx in range(pages)]
