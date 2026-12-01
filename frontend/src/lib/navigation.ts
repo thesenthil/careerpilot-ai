@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Briefcase,
+  ClipboardList,
   Code2,
   Compass,
   FileSearch,
@@ -11,6 +12,7 @@ import {
   MessageSquare,
   Mic,
   Settings,
+  Sparkles,
   UserCircle2,
   type LucideIcon,
 } from "lucide-react";
@@ -39,6 +41,20 @@ export const WORKSPACE_NAV: NavItem[] = [
     icon: UserCircle2,
     phase: "Live",
     description: "Verified experience, skills, projects, and education store.",
+  },
+  {
+    label: "Application Tracker",
+    href: "/applications",
+    icon: ClipboardList,
+    phase: "Live",
+    description: "Kanban pipeline stages, interview dates, follow-ups, and CSV export.",
+  },
+  {
+    label: "AI Application Copilot",
+    href: "/copilot",
+    icon: Sparkles,
+    phase: "Live",
+    description: "Truth-grounded cover letters, recruiter outreach, and PDF/DOCX exports.",
   },
 ];
 

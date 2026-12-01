@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-01  
-> **Current Phase:** Phase 3F — Smart Application Tracker (In Progress on `feature/phase-3-job-matching-copilot` · 3A–3E Complete)  
-> **Status:** 🟢 Phase 2 Live AI Verified (`3b645a2`) · 🟢 3A–3E Complete (`0008_phase3e_copilot`, AI Copilot verified)
+> **Current Phase:** Phase 3G — Full Integration, Live Verification & Documentation (In Progress on `feature/phase-3-job-matching-copilot` · 3A–3F Complete)  
+> **Status:** 🟢 Phase 2 Live AI Verified (`3b645a2`) · 🟢 3A–3F Complete (`0008_phase3e_copilot`, Copilot & Tracker verified)
 
 ---
 
@@ -19,7 +19,7 @@
 | **Phase 2E** | PDF & DOCX Document Export | 🟢 **Complete** | Single-source `python-docx` + PyMuPDF Story selectable-text PDF across all 4 templates, multi-page flow, text-layer parity verification, IDOR checks (`14/14` tests pass) | `adapters/documents/exporter.py`, `/resumes/{id}/export` |
 | **Phase 2F** | Hybrid ATS Resume Analyzer | 🟢 **Complete** | Migration `0005` on PostgreSQL, deterministic 10-category scoring + evidence citations + optional consent-gated Gemini review + safe apply & before/after compare (`16/16` backend tests pass) | `modules/ats/`, `/ats` workspace |
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
-| **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟡 **In Progress** | **3A–3E Complete** (`0008_phase3e_copilot`, Copilot 6 doc types + Truth Guard + PDF/DOCX + versions verified `pytest`/`tsc`/`eslint`/`vitest`); building **3F Smart Application Tracker** | `modules/applications/`, `copilot-studio.tsx` |
+| **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟡 **In Progress** | **3A–3F Complete** (`0008_phase3e_copilot`, Kanban/Table Tracker, analytics, CSV formula safety, Copilot verified); running **3G Live & E2E Verification** | `modules/applications/`, `applications/page.tsx` |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | ⚪ Pending | GitHub API mock tests, gap graph, RAG roadmap tests | Modules 6, 7 + GitHub Analyzer |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |
 | **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |

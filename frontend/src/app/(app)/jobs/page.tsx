@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { applicationsApi } from "@/lib/api/applications";
 import { ApiError } from "@/lib/api/client";
 import {
   jobsApi,
@@ -229,6 +230,31 @@ export default function JobsPage() {
         variant: "error",
         message: err instanceof ApiError ? err.message : "URL import failed.",
         traceId: err instanceof ApiError ? err.traceId : undefined,
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleTrackActiveJob() {
+    if (!activeJob) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const tracked = await applicationsApi.create({
+        job_posting_id: activeJob.id,
+        profile_id: selectedProfileId || undefined,
+        resume_id: selectedResumeId || undefined,
+        status: "saved",
+      });
+      setFeedback({
+        variant: "success",
+        message: `Tracked "${tracked.role_title}" in Smart Application Tracker (${tracked.status}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        variant: "error",
+        message: err instanceof ApiError ? err.message : "Failed to track job.",
       });
     } finally {
       setBusy(false);
@@ -909,13 +935,22 @@ export default function JobsPage() {
                       )}
 
                       <div className="flex flex-wrap gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          onClick={() => void handleTrackActiveJob()}
+                          disabled={busy}
+                        >
+                          <Bookmark className="h-3.5 w-3.5" /> Track in Pipeline
+                        </Button>
                         <Link href={`/copilot?jobId=${activeJob.id}`}>
-                          <Button size="sm">Draft Cover Letter &amp; Outreach</Button>
+                          <Button size="sm" variant="secondary">
+                            Draft Cover Letter &amp; Outreach
+                          </Button>
                         </Link>
                         <Link
                           href={selectedResumeId ? `/ats?resumeId=${selectedResumeId}` : "/ats"}
                         >
-                          <Button size="sm" variant="secondary">
+                          <Button size="sm" variant="outline">
                             Run Detailed ATS Check
                           </Button>
                         </Link>

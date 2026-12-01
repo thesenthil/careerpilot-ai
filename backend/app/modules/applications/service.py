@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import uuid
+from datetime import UTC, datetime
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,9 +20,24 @@ from app.modules.applications.copilot_engine import (
     generate_deterministic_copilot_draft,
     run_copilot_truth_guard,
 )
-from app.modules.applications.models import CopilotDocument
+from app.modules.applications.models import (
+    APPLICATION_STATUSES,
+    Application,
+    CopilotDocument,
+)
 from app.modules.applications.repository import ApplicationsRepository
-from app.modules.applications.schemas import CopilotGenerateRequest, CopilotUpdateRequest
+from app.modules.applications.schemas import (
+    ApplicationAnalyticsOut,
+    ApplicationCreateRequest,
+    ApplicationOut,
+    ApplicationStatus,
+    ApplicationStatusBucket,
+    ApplicationStatusChangeRequest,
+    ApplicationUpdateRequest,
+    CopilotGenerateRequest,
+    CopilotUpdateRequest,
+    StatusHistoryEntry,
+)
 from app.modules.auth.repository import AuthRepository
 from app.modules.jobs.matcher import build_candidate_bundle
 from app.modules.jobs.models import JobPosting
@@ -350,3 +369,348 @@ class CopilotService:
             title=doc.title, subject_line=doc.subject_line, body_text=doc.body_text
         )
         return payload, "application/pdf", f"{safe_name}_v{doc.version_number}.pdf"
+
+
+def _csv_safe_cell(value: object) -> str:
+    """Neutralize spreadsheet formula injection characters (=, +, -, @, tab, CR)."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
+def _ensure_aware_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt
+
+
+def _to_application_out(app: Application, doc_count: int) -> ApplicationOut:
+    history = [StatusHistoryEntry.model_validate(item) for item in (app.status_history_json or [])]
+    return ApplicationOut(
+        id=app.id,
+        job_posting_id=app.job_posting_id,
+        profile_id=app.profile_id,
+        resume_id=app.resume_id,
+        resume_version_id=app.resume_version_id,
+        company_name=app.company_name,
+        role_title=app.role_title,
+        location=app.location,
+        job_url=app.job_url,
+        status=app.status,
+        applied_at=app.applied_at,
+        interview_at=app.interview_at,
+        follow_up_at=app.follow_up_at,
+        notes=app.notes,
+        status_history_json=history,
+        document_count=doc_count,
+        created_at=app.created_at,
+        updated_at=app.updated_at,
+    )
+
+
+class ApplicationTrackerService:
+    """CRUD, stage transitions, funnel analytics, and safe CSV export for job applications."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+        self._repo = ApplicationsRepository(session)
+        self._profile_repo = ProfileRepository(session)
+        self._resume_repo = ResumeBuilderRepository(session)
+        self._jobs_repo = JobsRepository(session)
+
+    async def _validate_links(
+        self,
+        *,
+        user_id: uuid.UUID,
+        profile_id: uuid.UUID | None,
+        resume_id: uuid.UUID | None,
+        resume_version_id: uuid.UUID | None,
+    ) -> None:
+        if profile_id is not None:
+            prof = await self._profile_repo.get_profile(user_id=user_id, profile_id=profile_id)
+            if prof is None:
+                raise NotFoundError("Master profile not found.")
+        if resume_id is not None:
+            res = await self._resume_repo.get_resume(user_id=user_id, resume_id=resume_id)
+            if res is None:
+                raise NotFoundError("Resume not found.")
+            if resume_version_id is not None:
+                ver = await self._resume_repo.get_version(
+                    user_id=user_id, resume_id=resume_id, version_id=resume_version_id
+                )
+                if ver is None:
+                    raise NotFoundError("Resume version not found.")
+
+    async def list_applications(
+        self, *, user_id: uuid.UUID, status: str = "", q: str = ""
+    ) -> list[ApplicationOut]:
+        apps = await self._repo.list_applications(user_id=user_id, status=status, q=q)
+        counts = await self._repo.count_documents_for_applications(
+            user_id=user_id, app_ids=[a.id for a in apps]
+        )
+        return [_to_application_out(a, counts.get(a.id, 0)) for a in apps]
+
+    async def get_application(
+        self, *, user_id: uuid.UUID, application_id: uuid.UUID
+    ) -> ApplicationOut:
+        app = await self._repo.get_application(user_id=user_id, application_id=application_id)
+        if app is None:
+            raise NotFoundError("Application record not found.")
+        counts = await self._repo.count_documents_for_applications(
+            user_id=user_id, app_ids=[app.id]
+        )
+        return _to_application_out(app, counts.get(app.id, 0))
+
+    async def create_application(
+        self, *, user_id: uuid.UUID, payload: ApplicationCreateRequest
+    ) -> ApplicationOut:
+        await self._validate_links(
+            user_id=user_id,
+            profile_id=payload.profile_id,
+            resume_id=payload.resume_id,
+            resume_version_id=payload.resume_version_id,
+        )
+
+        company_name = payload.company_name.strip()
+        role_title = payload.role_title.strip()
+        location = payload.location.strip()
+        job_url = payload.job_url.strip()
+
+        if payload.job_posting_id is not None:
+            job = await self._jobs_repo.get_job(user_id=user_id, job_id=payload.job_posting_id)
+            if job is None:
+                raise NotFoundError("Job posting not found.")
+            existing = await self._repo.get_application_by_job(
+                user_id=user_id, job_posting_id=payload.job_posting_id
+            )
+            if existing is not None:
+                counts = await self._repo.count_documents_for_applications(
+                    user_id=user_id, app_ids=[existing.id]
+                )
+                return _to_application_out(existing, counts.get(existing.id, 0))
+            company_name = company_name or job.company or "Company unlisted"
+            role_title = role_title or job.title
+            location = location or job.location
+            job_url = job_url or job.apply_url or job.source_url
+
+        if not company_name or not role_title:
+            raise AppError(
+                status_code=400,
+                title="Missing Application Details",
+                detail="Company name and role title are required unless linking an ingested job.",
+            )
+
+        now = datetime.now(UTC)
+        applied_at = payload.applied_at
+        if payload.status == "applied" and applied_at is None:
+            applied_at = now
+
+        initial_history = [
+            {
+                "status": payload.status,
+                "changed_at": now.isoformat(),
+                "note": "Added to Smart Application Tracker",
+            }
+        ]
+        app = Application(
+            user_id=user_id,
+            job_posting_id=payload.job_posting_id,
+            profile_id=payload.profile_id,
+            resume_id=payload.resume_id,
+            resume_version_id=payload.resume_version_id,
+            company_name=company_name[:180],
+            role_title=role_title[:240],
+            location=location[:180],
+            job_url=job_url[:500],
+            status=payload.status,
+            applied_at=applied_at,
+            interview_at=payload.interview_at,
+            follow_up_at=payload.follow_up_at,
+            notes=payload.notes.strip(),
+            status_history_json=initial_history,
+        )
+        created = await self._repo.create_application(app)
+        return _to_application_out(created, 0)
+
+    async def update_application(
+        self,
+        *,
+        user_id: uuid.UUID,
+        application_id: uuid.UUID,
+        payload: ApplicationUpdateRequest,
+    ) -> ApplicationOut:
+        app = await self._repo.get_application(user_id=user_id, application_id=application_id)
+        if app is None:
+            raise NotFoundError("Application record not found.")
+
+        await self._validate_links(
+            user_id=user_id,
+            profile_id=None,
+            resume_id=payload.resume_id,
+            resume_version_id=payload.resume_version_id,
+        )
+
+        fields_set = payload.model_fields_set
+        if payload.company_name is not None:
+            app.company_name = payload.company_name.strip()[:180]
+        if payload.role_title is not None:
+            app.role_title = payload.role_title.strip()[:240]
+        if payload.location is not None:
+            app.location = payload.location.strip()[:180]
+        if payload.job_url is not None:
+            app.job_url = payload.job_url.strip()[:500]
+        if "resume_id" in fields_set:
+            app.resume_id = payload.resume_id
+        if "resume_version_id" in fields_set:
+            app.resume_version_id = payload.resume_version_id
+        if "applied_at" in fields_set:
+            app.applied_at = payload.applied_at
+        if "interview_at" in fields_set:
+            app.interview_at = payload.interview_at
+        if "follow_up_at" in fields_set:
+            app.follow_up_at = payload.follow_up_at
+        if payload.notes is not None:
+            app.notes = payload.notes.strip()
+
+        await self._session.flush()
+        counts = await self._repo.count_documents_for_applications(
+            user_id=user_id, app_ids=[app.id]
+        )
+        return _to_application_out(app, counts.get(app.id, 0))
+
+    async def change_status(
+        self,
+        *,
+        user_id: uuid.UUID,
+        application_id: uuid.UUID,
+        payload: ApplicationStatusChangeRequest,
+    ) -> ApplicationOut:
+        app = await self._repo.get_application(user_id=user_id, application_id=application_id)
+        if app is None:
+            raise NotFoundError("Application record not found.")
+
+        now = datetime.now(UTC)
+        app.status = payload.status
+        if payload.applied_at is not None:
+            app.applied_at = payload.applied_at
+        elif payload.status == "applied" and app.applied_at is None:
+            app.applied_at = now
+
+        if payload.interview_at is not None:
+            app.interview_at = payload.interview_at
+        if payload.follow_up_at is not None:
+            app.follow_up_at = payload.follow_up_at
+
+        history = list(app.status_history_json or [])
+        history.append(
+            {
+                "status": payload.status,
+                "changed_at": now.isoformat(),
+                "note": payload.note.strip() or f"Moved to {payload.status}",
+            }
+        )
+        app.status_history_json = history
+        await self._session.flush()
+
+        counts = await self._repo.count_documents_for_applications(
+            user_id=user_id, app_ids=[app.id]
+        )
+        return _to_application_out(app, counts.get(app.id, 0))
+
+    async def delete_application(self, *, user_id: uuid.UUID, application_id: uuid.UUID) -> None:
+        app = await self._repo.get_application(user_id=user_id, application_id=application_id)
+        if app is None:
+            raise NotFoundError("Application record not found.")
+        await self._repo.delete_application(app)
+
+    async def get_analytics(self, *, user_id: uuid.UUID) -> ApplicationAnalyticsOut:
+        apps = await self._repo.list_applications(user_id=user_id)
+        counts_map: dict[str, int] = {s: 0 for s in APPLICATION_STATUSES}
+        now = datetime.now(UTC)
+        upcoming_interviews = 0
+        pending_follow_ups = 0
+
+        for a in apps:
+            if a.status in counts_map:
+                counts_map[a.status] += 1
+            if a.status not in ("rejected", "archived"):
+                if a.interview_at is not None and _ensure_aware_utc(a.interview_at) >= now:
+                    upcoming_interviews += 1
+                if a.follow_up_at is not None:
+                    pending_follow_ups += 1
+
+        total = len(apps)
+        active = sum(
+            counts_map[s] for s in APPLICATION_STATUSES if s not in ("rejected", "archived")
+        )
+        submitted_or_further = sum(
+            counts_map[s] for s in ("applied", "assessment", "interview", "offer", "rejected")
+        )
+        reached_interview = counts_map["interview"] + counts_map["offer"]
+        interview_rate = (
+            round((reached_interview / submitted_or_further) * 100.0, 1)
+            if submitted_or_further > 0
+            else 0.0
+        )
+        offer_rate = (
+            round((counts_map["offer"] / submitted_or_further) * 100.0, 1)
+            if submitted_or_further > 0
+            else 0.0
+        )
+
+        buckets = [
+            ApplicationStatusBucket(
+                status=cast(ApplicationStatus, s),
+                count=counts_map[s],
+            )
+            for s in APPLICATION_STATUSES
+        ]
+        # Keep strict typing clean using explicit literal narrowing below if needed
+        return ApplicationAnalyticsOut(
+            total_applications=total,
+            active_applications=active,
+            by_status=buckets,
+            upcoming_interviews=upcoming_interviews,
+            pending_follow_ups=pending_follow_ups,
+            interview_rate_pct=interview_rate,
+            offer_rate_pct=offer_rate,
+        )
+
+    async def export_csv(self, *, user_id: uuid.UUID) -> bytes:
+        apps = await self._repo.list_applications(user_id=user_id)
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "id",
+                "company_name",
+                "role_title",
+                "status",
+                "location",
+                "job_url",
+                "applied_at",
+                "interview_at",
+                "follow_up_at",
+                "notes",
+                "updated_at",
+            ]
+        )
+        for a in apps:
+            writer.writerow(
+                [
+                    _csv_safe_cell(a.id),
+                    _csv_safe_cell(a.company_name),
+                    _csv_safe_cell(a.role_title),
+                    _csv_safe_cell(a.status),
+                    _csv_safe_cell(a.location),
+                    _csv_safe_cell(a.job_url),
+                    _csv_safe_cell(a.applied_at.isoformat() if a.applied_at else ""),
+                    _csv_safe_cell(a.interview_at.isoformat() if a.interview_at else ""),
+                    _csv_safe_cell(a.follow_up_at.isoformat() if a.follow_up_at else ""),
+                    _csv_safe_cell(a.notes),
+                    _csv_safe_cell(a.updated_at.isoformat()),
+                ]
+            )
+        return buf.getvalue().encode("utf-8")
+
