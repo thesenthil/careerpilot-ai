@@ -28,6 +28,12 @@ from app.modules.auth.repository import AuthRepository
 
 _logger = get_logger("careerpilot.ai.gateway")
 _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
+_SECRET_RE = re.compile(r"(AIza[0-9A-Za-z_-]{16,}|sk-[0-9A-Za-z_-]{16,}|key=[0-9A-Za-z_-]{10,})")
+
+
+def redact_secrets(text: str) -> str:
+    """Scrub accidental API key tokens before logging or surfacing upstream messages."""
+    return _SECRET_RE.sub("[REDACTED_KEY]", text)
 
 
 @dataclass(frozen=True)
@@ -103,6 +109,16 @@ class GeminiProvider:
             return self._settings.gemini_model_fast
         return self._settings.gemini_model_reasoning
 
+    def list_generate_models(self) -> list[str]:
+        """List model IDs accessible via the configured key that support generateContent."""
+        models: list[str] = []
+        for m in self._client.models.list():
+            name = str(getattr(m, "name", "") or "").removeprefix("models/")
+            actions = [str(a) for a in (getattr(m, "supported_actions", None) or [])]
+            if name and (not actions or "generateContent" in actions):
+                models.append(name)
+        return sorted(set(models))
+
     async def generate_json(
         self,
         *,
@@ -134,10 +150,26 @@ class GeminiProvider:
             raise ProviderTransientError("Gemini request timed out.") from exc
         except GenAIAPIError as exc:
             code = getattr(exc, "code", None)
-            msg = str(exc)
-            if code == 429 or "RESOURCE_EXHAUSTED" in msg or "quota" in msg.lower():
+            msg = redact_secrets(str(exc))
+            msg_upper = msg.upper()
+            if code == 429 or "RESOURCE_EXHAUSTED" in msg_upper or "quota" in msg.lower():
                 raise ProviderQuotaError(
                     "Gemini free-tier quota or rate limit exceeded. Please wait and retry."
+                ) from exc
+            if (
+                code in (401, 403)
+                or "API_KEY_INVALID" in msg_upper
+                or "api key not valid" in msg.lower()
+            ):
+                raise ServiceUnavailableError(
+                    "Gemini API key is invalid or unauthorized. "
+                    "Verify GEMINI_API_KEY in backend/.env."
+                ) from exc
+            if code == 404 or "NOT_FOUND" in msg_upper or (
+                code == 400 and "model" in msg.lower()
+            ):
+                raise ServiceUnavailableError(
+                    f"Configured Gemini model '{model_name}' is invalid or unsupported ({code})."
                 ) from exc
             if code in (500, 502, 503, 504):
                 raise ProviderTransientError(f"Gemini upstream temporary error ({code}).") from exc

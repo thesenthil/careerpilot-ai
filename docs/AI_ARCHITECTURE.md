@@ -35,8 +35,9 @@ flowchart LR
 2. **Stateless Execution:** Every call passes explicit, user-scoped context—never a shared module-level chat object.
 3. **Structured Output Guarantee:**
    - Every machine-consumed prompt specifies a Pydantic output schema.
-   - `AIGateway` enforces provider JSON-schema mode, validates with Pydantic, and performs up to 1 deterministic JSON-repair retry on malformed output before returning a typed error.
-4. **Input Guardrails:** Enforce per-feature character budgets (e.g., 25k resume / 15k JD), wrap untrusted user/external text in XML-style boundaries (`<untrusted_jd>...</untrusted_jd>`), and inject system rules instructing the model to ignore embedded instructions inside resumes/JDs.
+   - `AIGateway` enforces provider JSON-schema mode, validates with Pydantic, retries malformed/transient failures cleanly, classifies `404` invalid-model and `401`/`403` auth errors cleanly into HTTP `503` without retrying, redacts accidental key tokens (`redact_secrets`), and enforces explicit `ai_processing` consent before external calls.
+4. **Input & Truth-Guard Controls:** Enforce per-feature character budgets (e.g., 20k resume / 15k JD), wrap untrusted text in XML-style boundaries (`<untrusted_resume>`, `<untrusted_jd>`), ignore embedded prompt-injection instructions, and post-filter AI outputs in runtime code (stripping ungrounded skills in resume parsing/tailoring and forcing metric confirmation flags when new numbers appear).
+5. **Live Model Discovery & Synthetic Verification:** `GeminiProvider.list_generate_models()` and `backend/scripts/verify_live_ai.py` validate active Free-Tier models (`gemini-3.5-flash-lite`, `gemini-3.8-flash`) against official `ai.google.dev` documentation and the configured API key using strictly synthetic candidate inputs inside an isolated in-memory test database.
 
 ---
 

@@ -81,6 +81,10 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
    npm run dev
    ```
 4. Open `http://localhost:3000` (API Swagger docs at `http://127.0.0.1:8000/docs`).
+5. *(Optional Live AI Check)* Add a free-tier Google AI Studio `GEMINI_API_KEY` inside `backend/.env` and run synthetic live verification:
+   ```powershell
+   backend\.venv\Scripts\python.exe backend\scripts\verify_live_ai.py
+   ```
 
 | Document | Contents |
 |---|---|

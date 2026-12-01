@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import uuid
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -59,9 +60,27 @@ from app.modules.resume.schemas import (
     UpdateParsedDraftRequest,
 )
 
+_NUMBER_TOKEN_RE = re.compile(r"\b\d+(?:\.\d+)?%?")
+
 
 def _split_bullet_lines(bullets_md: str) -> list[str]:
     return [line.lstrip("-•* ").strip() for line in bullets_md.splitlines() if line.strip()]
+
+
+def _introduces_unverified_numbers(source_text: str, candidate_text: str) -> list[str]:
+    source_nums = set(_NUMBER_TOKEN_RE.findall(source_text))
+    cand_nums = _NUMBER_TOKEN_RE.findall(candidate_text)
+    return [num for num in cand_nums if num not in source_nums]
+
+
+def _text_mentions_term(corpus_lower: str, term: str) -> bool:
+    clean = term.strip().lower()
+    if not clean:
+        return False
+    if len(clean) <= 3 or any(ch in clean for ch in "+.#/"):
+        pattern = rf"(?<![a-z0-9]){re.escape(clean)}(?![a-z0-9])"
+        return bool(re.search(pattern, corpus_lower))
+    return clean in corpus_lower
 
 
 def _content_from_profile(profile: Profile) -> ResumeContent:
@@ -327,6 +346,7 @@ class ResumeUploadService:
         """Refine deterministic draft using AIGateway on untrusted delimited text."""
         upload = await self.get_upload(user_id=user_id, upload_id=upload_id)
         snippet = upload.extracted_text[:20_000]
+        raw_lower = upload.extracted_text.lower()
         res = await gateway.generate_structured(
             session=self._session,
             user_id=user_id,
@@ -340,7 +360,18 @@ class ResumeUploadService:
             response_schema=ParsedResumeDraft,
             tier="fast",
         )
-        upload.parsed_draft_json = res.data.model_dump()
+        # Truth-Guard: drop hallucinated skills or employers not present in extracted text
+        grounded_skills = [sk for sk in res.data.skills if _text_mentions_term(raw_lower, sk.name)]
+        grounded_exps = [
+            exp
+            for exp in res.data.experiences
+            if (exp.company and exp.company.lower() in raw_lower)
+            or (exp.role and exp.role.lower() in raw_lower)
+        ]
+        cleaned_draft = res.data.model_copy(
+            update={"skills": grounded_skills, "experiences": grounded_exps}
+        )
+        upload.parsed_draft_json = cleaned_draft.model_dump()
         upload.parse_method = "ai_assisted"
         await self._session.flush()
         return upload
@@ -611,7 +642,8 @@ class ResumeBuilderService:
     ) -> AIGenerationResult[ResumeSummarySuggestionAI]:
         resume = await self.get_resume(user_id=user_id, resume_id=resume_id)
         facts = json.dumps(resume.content_json)[:16_000]
-        return await gateway.generate_structured(
+        facts_lower = facts.lower()
+        res = await gateway.generate_structured(
             session=self._session,
             user_id=user_id,
             action="resume_summary",
@@ -627,6 +659,21 @@ class ResumeBuilderService:
             response_schema=ResumeSummarySuggestionAI,
             tier="fast",
         )
+        grounded_facts = [
+            f for f in res.data.used_evidence_facts if _text_mentions_term(facts_lower, f)
+        ]
+        extra_nums = _introduces_unverified_numbers(facts, res.data.suggested_summary)
+        note = res.data.notes
+        if extra_nums:
+            warn = f"Review unverified numbers before applying: {', '.join(extra_nums)}."
+            note = f"{note} {warn}".strip()
+        return res.model_copy(
+            update={
+                "data": res.data.model_copy(
+                    update={"used_evidence_facts": grounded_facts, "notes": note}
+                )
+            }
+        )
 
     async def improve_bullets(
         self,
@@ -638,7 +685,7 @@ class ResumeBuilderService:
     ) -> AIGenerationResult[BulletImprovementBatchAI]:
         await self.get_resume(user_id=user_id, resume_id=resume_id)
         bullets_text = "\n".join(f"- {b}" for b in payload.bullets)
-        return await gateway.generate_structured(
+        res = await gateway.generate_structured(
             session=self._session,
             user_id=user_id,
             action="resume_improve_bullets",
@@ -655,6 +702,24 @@ class ResumeBuilderService:
             response_schema=BulletImprovementBatchAI,
             tier="fast",
         )
+        verified_items = []
+        for item in res.data.improvements:
+            added_nums = _introduces_unverified_numbers(item.original_bullet, item.improved_bullet)
+            if added_nums:
+                note = (
+                    f"{item.grammar_notes} Caution: verify new figures ({', '.join(added_nums)}) "
+                    "are factual before approving."
+                ).strip()
+                verified_items.append(
+                    item.model_copy(
+                        update={"requires_metric_confirmation": True, "grammar_notes": note}
+                    )
+                )
+            else:
+                verified_items.append(item)
+        return res.model_copy(
+            update={"data": res.data.model_copy(update={"improvements": verified_items})}
+        )
 
     async def tailor_for_job(
         self,
@@ -666,8 +731,9 @@ class ResumeBuilderService:
     ) -> AIGenerationResult[ResumeTailorSuggestionAI]:
         resume = await self.get_resume(user_id=user_id, resume_id=resume_id)
         facts = json.dumps(resume.content_json)[:16_000]
+        facts_lower = facts.lower()
         safe_jd = sanitize_untrusted_text(payload.job_description)[:12_000]
-        return await gateway.generate_structured(
+        res = await gateway.generate_structured(
             session=self._session,
             user_id=user_id,
             action="resume_tailor",
@@ -684,6 +750,23 @@ class ResumeBuilderService:
             ),
             response_schema=ResumeTailorSuggestionAI,
             tier="reasoning",
+        )
+        verified_emp: list[str] = []
+        moved_gaps = list(res.data.missing_jd_skills_gap_warning)
+        for skill in res.data.emphasized_existing_skills:
+            if _text_mentions_term(facts_lower, skill):
+                verified_emp.append(skill)
+            elif skill not in moved_gaps:
+                moved_gaps.append(skill)
+        return res.model_copy(
+            update={
+                "data": res.data.model_copy(
+                    update={
+                        "emphasized_existing_skills": verified_emp,
+                        "missing_jd_skills_gap_warning": moved_gaps,
+                    }
+                )
+            }
         )
 
     async def export_resume(

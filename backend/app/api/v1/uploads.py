@@ -22,6 +22,11 @@ from app.modules.resume.service import ResumeUploadService
 router = APIRouter(prefix="/uploads", tags=["resume-uploads"])
 
 
+def get_ai_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> AIGateway:
+    """Dependency-injectable AIGateway (overridden in offline/guardrail tests)."""
+    return AIGateway(settings)
+
+
 @router.get("", response_model=list[UploadedResumeOut])
 async def list_uploads(
     current_user: Annotated[User, Depends(get_current_user)],
@@ -85,12 +90,13 @@ async def ai_parse_upload(
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
 ) -> UploadedResumeDetailOut:
     """Enhance parsed resume fields via AIGateway (requires ai_processing consent)."""
     item = await ResumeUploadService(session, settings).ai_assist_parse(
         user_id=current_user.id,
         upload_id=upload_id,
-        gateway=AIGateway(settings),
+        gateway=gateway,
     )
     return UploadedResumeDetailOut.model_validate(item)
 

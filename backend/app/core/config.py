@@ -1,17 +1,20 @@
 """Application configuration loaded from environment variables."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_ENV = str(Path(__file__).resolve().parents[2] / ".env")
 
 
 class Settings(BaseSettings):
     """Typed runtime configuration for CareerPilot AI."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", _BACKEND_ENV),
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
