@@ -9,14 +9,18 @@ from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.jobs.discovery import DEFAULT_GREENHOUSE_BOARDS, DEFAULT_LEVER_SITES
 from app.ai.gateway import AIGateway
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
 from app.core.security import get_current_user
 from app.modules.auth.models import User
 from app.modules.jobs.schemas import (
+    IngestDiscoveredJobRequest,
     JDDecodingOut,
     JobDecodeRequest,
+    JobDiscoverRequest,
+    JobDiscoverResponse,
     JobPostingCreateRequest,
     JobPostingDetailOut,
     JobPostingSummaryOut,
@@ -88,6 +92,73 @@ async def import_job_url(
         user_id=current_user.id, payload=payload, gateway=gateway
     )
     return JobPostingDetailOut.model_validate(imported)
+
+
+@router.get("/connectors")
+async def list_job_connectors(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, object]:
+    """List supported free/public job connectors and default public boards."""
+    del current_user
+    return {
+        "connectors": [
+            {
+                "id": "remotive",
+                "name": "Remotive Public API",
+                "auth_required": False,
+                "focus": "Global & APAC/India-friendly remote roles",
+            },
+            {
+                "id": "arbeitnow",
+                "name": "Arbeitnow Public Job Board API",
+                "auth_required": False,
+                "focus": "Remote startup, entry-level, and internship postings",
+            },
+            {
+                "id": "greenhouse",
+                "name": "Greenhouse Public Job Boards (v1)",
+                "auth_required": False,
+                "default_boards": list(DEFAULT_GREENHOUSE_BOARDS),
+            },
+            {
+                "id": "lever",
+                "name": "Lever Public Postings API (v0)",
+                "auth_required": False,
+                "default_boards": list(DEFAULT_LEVER_SITES),
+            },
+        ]
+    }
+
+
+@router.post("/discover", response_model=JobDiscoverResponse)
+async def discover_jobs(
+    payload: JobDiscoverRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> JobDiscoverResponse:
+    """Discover real public job postings across enabled adapters without inventing jobs."""
+    return await JobsService(session, settings).discover_jobs(
+        user_id=current_user.id, payload=payload
+    )
+
+
+@router.post(
+    "/ingest-discovered",
+    response_model=JobPostingDetailOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def ingest_discovered_job(
+    payload: IngestDiscoveredJobRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> JobPostingDetailOut:
+    """Save and decode a user-selected vacancy from live discovery results."""
+    saved = await JobsService(session, settings).ingest_discovered_job(
+        user_id=current_user.id, payload=payload
+    )
+    return JobPostingDetailOut.model_validate(saved)
 
 
 @router.get("/{job_id}", response_model=JobPostingDetailOut)

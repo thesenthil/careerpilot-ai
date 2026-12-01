@@ -9,6 +9,7 @@ from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.documents.parser import detect_injection_signals, sanitize_untrusted_text
+from app.adapters.jobs.discovery import DiscoveredJobDTO, discover_real_jobs
 from app.adapters.jobs.url_importer import UnsafeURLError, fetch_and_extract_job_url
 from app.ai.gateway import AIGateway
 from app.ai.schemas import DecodedJDAI
@@ -24,7 +25,15 @@ from app.modules.auth.repository import AuthRepository
 from app.modules.jobs.decoder import compute_job_dedupe_hash, decode_jd_deterministic
 from app.modules.jobs.models import JDDecoding, JobPosting
 from app.modules.jobs.repository import JobsRepository
-from app.modules.jobs.schemas import JobPostingCreateRequest, JobURLImportRequest
+from app.modules.jobs.schemas import (
+    DiscoveredJobOut,
+    IngestDiscoveredJobRequest,
+    JobDiscoverRequest,
+    JobDiscoverResponse,
+    JobPostingCreateRequest,
+    JobURLImportRequest,
+    ProviderStatusOut,
+)
 
 
 class JobsService:
@@ -295,3 +304,145 @@ class JobsService:
             ai_notice=ai_notice[:300],
         )
         return await self._repo.upsert_decoding(decoding)
+
+    async def discover_jobs(
+        self,
+        *,
+        user_id: uuid.UUID,
+        payload: JobDiscoverRequest,
+    ) -> JobDiscoverResponse:
+        items, statuses = await discover_real_jobs(
+            query=payload.query,
+            sources=list(payload.sources),
+            greenhouse_boards=payload.greenhouse_boards or None,
+            lever_boards=payload.lever_boards or None,
+            india_only=payload.india_only,
+            fresher_only=payload.fresher_only,
+            remote_only=payload.remote_only,
+            redis_url=self._settings.redis_url,
+        )
+        persisted = 0
+        for dto in items[: payload.save_top_n]:
+            await self._persist_discovered(user_id=user_id, dto=dto, auto_decode=True)
+            persisted += 1
+
+        return JobDiscoverResponse(
+            results=[DiscoveredJobOut(**dto.__dict__) for dto in items],
+            total_count=len(items),
+            persisted_count=persisted,
+            provider_statuses=[ProviderStatusOut(**st.__dict__) for st in statuses],
+        )
+
+    async def ingest_discovered_job(
+        self,
+        *,
+        user_id: uuid.UUID,
+        payload: IngestDiscoveredJobRequest,
+    ) -> JobPosting:
+        clean_desc = sanitize_untrusted_text(payload.raw_description)[:20_000]
+        dedupe = compute_job_dedupe_hash(
+            title=payload.title,
+            company=payload.company,
+            location=payload.location,
+            external_id=payload.external_id,
+        )
+        det = decode_jd_deterministic(
+            title=payload.title,
+            location=payload.location,
+            description=clean_desc,
+            employment_type=payload.employment_type,
+            work_mode=payload.work_mode,
+        )
+        saved = await self._upsert_classified_job(
+            user_id=user_id,
+            source=payload.source,
+            source_attribution=payload.source_attribution,
+            external_id=payload.external_id,
+            dedupe_hash=dedupe,
+            title=payload.title.strip(),
+            company=payload.company.strip(),
+            location=payload.location.strip(),
+            work_mode=det.detected_work_mode,
+            employment_type=det.detected_employment_type,
+            experience_level=det.seniority_label,
+            is_india_friendly=det.is_india_friendly,
+            is_fresher_friendly=det.is_fresher_friendly,
+            raw_description=clean_desc,
+            apply_url=payload.apply_url,
+            source_url=payload.source_url,
+            posted_at=payload.posted_at,
+            auto_decode=payload.auto_decode,
+        )
+        return await self.get_job(user_id=user_id, job_id=saved.id)
+
+    async def _persist_discovered(
+        self, *, user_id: uuid.UUID, dto: DiscoveredJobDTO, auto_decode: bool
+    ) -> JobPosting:
+        return await self._upsert_classified_job(
+            user_id=user_id,
+            source=dto.source,
+            source_attribution=dto.source_attribution,
+            external_id=dto.external_id,
+            dedupe_hash=dto.dedupe_hash,
+            title=dto.title,
+            company=dto.company,
+            location=dto.location,
+            work_mode=dto.work_mode,
+            employment_type=dto.employment_type,
+            experience_level=dto.experience_level,
+            is_india_friendly=dto.is_india_friendly,
+            is_fresher_friendly=dto.is_fresher_friendly,
+            raw_description=sanitize_untrusted_text(dto.description)[:20_000],
+            apply_url=dto.apply_url,
+            source_url=dto.source_url,
+            posted_at=dto.posted_at,
+            auto_decode=auto_decode,
+        )
+
+    async def _upsert_classified_job(
+        self,
+        *,
+        user_id: uuid.UUID,
+        source: str,
+        source_attribution: str,
+        external_id: str,
+        dedupe_hash: str,
+        title: str,
+        company: str,
+        location: str,
+        work_mode: str,
+        employment_type: str,
+        experience_level: str,
+        is_india_friendly: bool,
+        is_fresher_friendly: bool,
+        raw_description: str,
+        apply_url: str,
+        source_url: str,
+        posted_at: datetime | None,
+        auto_decode: bool,
+    ) -> JobPosting:
+        job = JobPosting(
+            user_id=user_id,
+            source=source,
+            source_attribution=source_attribution,
+            external_id=external_id,
+            dedupe_hash=dedupe_hash,
+            title=title,
+            company=company,
+            location=location,
+            work_mode=work_mode,
+            employment_type=employment_type,
+            experience_level=experience_level,
+            is_india_friendly=is_india_friendly,
+            is_fresher_friendly=is_fresher_friendly,
+            raw_description=raw_description,
+            apply_url=apply_url,
+            source_url=source_url,
+            injection_flagged=bool(detect_injection_signals(raw_description)),
+            is_saved=True,
+            posted_at=posted_at,
+        )
+        saved = await self._repo.upsert_job(job)
+        if auto_decode:
+            await self.decode_job(user_id=user_id, job_id=saved.id, use_ai=False)
+        return saved
