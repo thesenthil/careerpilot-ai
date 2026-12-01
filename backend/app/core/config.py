@@ -42,6 +42,9 @@ class Settings(BaseSettings):
 
     upload_storage_dir: str = "./data/uploads"
     export_storage_dir: str = "./data/exports"
+    embedding_cache_dir: str = "./data/models"
+    embedding_model_name: str = "all-MiniLM-L6-v2"
+    enable_local_embeddings: bool = True
     max_resume_upload_bytes: int = 5 * 1024 * 1024
 
     # AI Gateway (Gemini default using active Dec 2026 Free-Tier-compatible models)

@@ -19,7 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
-from app.core.types import JSONType, StringListType
+from app.core.types import JSONType, StringListType, Vector384Type
 
 
 def utc_now() -> datetime:
@@ -46,6 +46,7 @@ class Profile(Base):
     )
     target_roles: Mapped[list[str]] = mapped_column(StringListType, nullable=False, default=list)
     experience_level: Mapped[str] = mapped_column(String(40), nullable=False, default="entry")
+    embedding: Mapped[list[float] | None] = mapped_column(Vector384Type, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )

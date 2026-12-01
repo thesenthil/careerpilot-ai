@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.documents.parser import detect_injection_signals, sanitize_untrusted_text
 from app.adapters.jobs.discovery import DiscoveredJobDTO, discover_real_jobs
 from app.adapters.jobs.url_importer import UnsafeURLError, fetch_and_extract_job_url
+from app.ai.embeddings import EmbeddingService
 from app.ai.gateway import AIGateway
 from app.ai.schemas import DecodedJDAI
 from app.core.config import Settings
@@ -23,17 +24,30 @@ from app.core.exceptions import (
 )
 from app.modules.auth.repository import AuthRepository
 from app.modules.jobs.decoder import compute_job_dedupe_hash, decode_jd_deterministic
+from app.modules.jobs.matcher import (
+    CandidateEvidenceBundle,
+    build_candidate_bundle,
+    compute_hybrid_job_match,
+)
 from app.modules.jobs.models import JDDecoding, JobPosting
 from app.modules.jobs.repository import JobsRepository
 from app.modules.jobs.schemas import (
     DiscoveredJobOut,
     IngestDiscoveredJobRequest,
+    JobCompareItemOut,
     JobDiscoverRequest,
     JobDiscoverResponse,
+    JobMatchOut,
     JobPostingCreateRequest,
+    JobPostingSummaryOut,
+    JobRecommendationItemOut,
     JobURLImportRequest,
     ProviderStatusOut,
 )
+from app.modules.profile.models import Profile
+from app.modules.profile.repository import ProfileRepository
+from app.modules.resume.repository import ResumeBuilderRepository
+from app.modules.resume.schemas import ResumeContent
 
 
 class JobsService:
@@ -44,6 +58,9 @@ class JobsService:
         self._settings = settings
         self._repo = JobsRepository(session)
         self._auth_repo = AuthRepository(session)
+        self._profile_repo = ProfileRepository(session)
+        self._resume_repo = ResumeBuilderRepository(session)
+        self._embedder = EmbeddingService(settings)
 
     async def list_jobs(
         self,
@@ -446,3 +463,172 @@ class JobsService:
         if auto_decode:
             await self.decode_job(user_id=user_id, job_id=saved.id, use_ai=False)
         return saved
+
+    async def _resolve_candidate_context(
+        self,
+        *,
+        user_id: uuid.UUID,
+        profile_id: uuid.UUID | None,
+        resume_id: uuid.UUID | None,
+    ) -> tuple[Profile, CandidateEvidenceBundle, list[float], str]:
+        if profile_id is not None:
+            profile = await self._profile_repo.get_profile(user_id=user_id, profile_id=profile_id)
+            if profile is None:
+                raise NotFoundError("Profile")
+        else:
+            profiles = await self._profile_repo.list_profiles(user_id)
+            if not profiles:
+                raise NotFoundError("Profile")
+            loaded = await self._profile_repo.get_profile(
+                user_id=user_id, profile_id=profiles[0].id
+            )
+            assert loaded is not None
+            profile = loaded
+
+        resume_content: ResumeContent | None = None
+        if resume_id is not None:
+            resume = await self._resume_repo.get_resume(user_id=user_id, resume_id=resume_id)
+            if resume is None:
+                raise NotFoundError("Resume")
+            resume_content = ResumeContent.model_validate(resume.content_json)
+        else:
+            resumes = await self._resume_repo.list_resumes(user_id)
+            if resumes:
+                resume_content = ResumeContent.model_validate(resumes[0].content_json)
+
+        bundle = build_candidate_bundle(profile=profile, resume_content=resume_content)
+        cand_vec, model_used = self._embedder.embed_text(
+            f"{profile.headline}\n{bundle.corpus_text}" or profile.name
+        )
+        profile.embedding = cand_vec
+        await self._session.flush()
+        return profile, bundle, cand_vec, model_used
+
+    async def _ensure_job_embedding(self, job: JobPosting) -> tuple[list[float], str]:
+        text = f"{job.title}\n{job.company}\n{job.location}\n{job.raw_description[:3500]}"
+        vec, model_used = self._embedder.embed_text(text)
+        job.embedding = vec
+        await self._session.flush()
+        return vec, model_used
+
+    async def match_job(
+        self,
+        *,
+        user_id: uuid.UUID,
+        job_id: uuid.UUID,
+        profile_id: uuid.UUID | None = None,
+        resume_id: uuid.UUID | None = None,
+    ) -> JobMatchOut:
+        job = await self.get_job(user_id=user_id, job_id=job_id)
+        profile, bundle, cand_vec, model_used = await self._resolve_candidate_context(
+            user_id=user_id, profile_id=profile_id, resume_id=resume_id
+        )
+        job_vec, _ = await self._ensure_job_embedding(job)
+        pg_sims = await self._repo.rank_by_pgvector(
+            user_id=user_id, query_vector=cand_vec, limit=50
+        )
+        sim_override = pg_sims.get(job.id)
+        match = compute_hybrid_job_match(
+            job=job,
+            bundle=bundle,
+            candidate_embedding=cand_vec,
+            job_embedding=job_vec,
+            semantic_similarity_override=sim_override,
+            embedding_model=model_used,
+            pgvector_used=bool(pg_sims),
+        ).model_copy(update={"profile_id": profile.id})
+
+        job.latest_match_score = match.compatibility_score
+        job.latest_match_json = match.model_dump(mode="json")
+        await self._session.flush()
+        return match
+
+    async def recommend_jobs(
+        self,
+        *,
+        user_id: uuid.UUID,
+        profile_id: uuid.UUID | None = None,
+        resume_id: uuid.UUID | None = None,
+        limit: int = 20,
+    ) -> list[JobRecommendationItemOut]:
+        profile, bundle, cand_vec, model_used = await self._resolve_candidate_context(
+            user_id=user_id, profile_id=profile_id, resume_id=resume_id
+        )
+        jobs = await self._repo.list_jobs(user_id=user_id, with_decoding=True)
+        for job in jobs:
+            if job.embedding is None:
+                await self._ensure_job_embedding(job)
+
+        pg_sims = await self._repo.rank_by_pgvector(
+            user_id=user_id, query_vector=cand_vec, limit=limit
+        )
+        recommendations: list[JobRecommendationItemOut] = []
+        for job in jobs:
+            sim_override = pg_sims.get(job.id)
+            match = compute_hybrid_job_match(
+                job=job,
+                bundle=bundle,
+                candidate_embedding=cand_vec,
+                job_embedding=job.embedding,
+                semantic_similarity_override=sim_override,
+                embedding_model=model_used,
+                pgvector_used=bool(pg_sims),
+            ).model_copy(update={"profile_id": profile.id})
+            job.latest_match_score = match.compatibility_score
+            job.latest_match_json = match.model_dump(mode="json")
+            recommendations.append(
+                JobRecommendationItemOut(
+                    job=JobPostingSummaryOut.model_validate(job), match=match
+                )
+            )
+        await self._session.flush()
+        recommendations.sort(key=lambda r: r.match.compatibility_score, reverse=True)
+        return recommendations[:limit]
+
+    async def compare_jobs(
+        self,
+        *,
+        user_id: uuid.UUID,
+        job_ids: list[uuid.UUID],
+        profile_id: uuid.UUID | None = None,
+        resume_id: uuid.UUID | None = None,
+    ) -> list[JobCompareItemOut]:
+        jobs = await self._repo.get_jobs_by_ids(user_id=user_id, job_ids=job_ids)
+        if len(jobs) != len(set(job_ids)):
+            raise NotFoundError("Job posting")
+        profile, bundle, cand_vec, model_used = await self._resolve_candidate_context(
+            user_id=user_id, profile_id=profile_id, resume_id=resume_id
+        )
+        out: list[JobCompareItemOut] = []
+        for job in jobs:
+            if job.embedding is None:
+                await self._ensure_job_embedding(job)
+            match = compute_hybrid_job_match(
+                job=job,
+                bundle=bundle,
+                candidate_embedding=cand_vec,
+                job_embedding=job.embedding,
+                semantic_similarity_override=None,
+                embedding_model=model_used,
+                pgvector_used=False,
+            ).model_copy(update={"profile_id": profile.id})
+            sal = job.decoding.salary_info if job.decoding else "Not decoded"
+            elig = job.decoding.eligibility_summary if job.decoding else ""
+            out.append(
+                JobCompareItemOut(
+                    id=job.id,
+                    title=job.title,
+                    company=job.company,
+                    location=job.location,
+                    work_mode=job.work_mode,
+                    employment_type=job.employment_type,
+                    is_india_friendly=job.is_india_friendly,
+                    is_fresher_friendly=job.is_fresher_friendly,
+                    salary_info=sal,
+                    compatibility_score=match.compatibility_score,
+                    matched_requirements=match.matched_requirements,
+                    missing_requirements=match.missing_requirements,
+                    eligibility_summary=elig,
+                )
+            )
+        return out

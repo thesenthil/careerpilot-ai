@@ -18,12 +18,17 @@ from app.modules.auth.models import User
 from app.modules.jobs.schemas import (
     IngestDiscoveredJobRequest,
     JDDecodingOut,
+    JobCompareItemOut,
+    JobCompareRequest,
     JobDecodeRequest,
     JobDiscoverRequest,
     JobDiscoverResponse,
+    JobMatchOut,
+    JobMatchRequest,
     JobPostingCreateRequest,
     JobPostingDetailOut,
     JobPostingSummaryOut,
+    JobRecommendationItemOut,
     JobURLImportRequest,
 )
 from app.modules.jobs.service import JobsService
@@ -159,6 +164,54 @@ async def ingest_discovered_job(
         user_id=current_user.id, payload=payload
     )
     return JobPostingDetailOut.model_validate(saved)
+
+
+@router.get("/recommendations", response_model=list[JobRecommendationItemOut])
+async def get_job_recommendations(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    profile_id: Annotated[uuid.UUID | None, Query()] = None,
+    resume_id: Annotated[uuid.UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> list[JobRecommendationItemOut]:
+    """Rank ingested jobs against candidate profile/resume using hybrid + pgvector scoring."""
+    return await JobsService(session, settings).recommend_jobs(
+        user_id=current_user.id, profile_id=profile_id, resume_id=resume_id, limit=limit
+    )
+
+
+@router.post("/compare", response_model=list[JobCompareItemOut])
+async def compare_jobs(
+    payload: JobCompareRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[JobCompareItemOut]:
+    """Side-by-side comparison of 2-4 saved postings."""
+    return await JobsService(session, settings).compare_jobs(
+        user_id=current_user.id,
+        job_ids=payload.job_ids,
+        profile_id=payload.profile_id,
+        resume_id=payload.resume_id,
+    )
+
+
+@router.post("/{job_id}/match", response_model=JobMatchOut)
+async def match_job_posting(
+    job_id: uuid.UUID,
+    payload: JobMatchRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> JobMatchOut:
+    """Compute explainable hybrid compatibility score for one job posting."""
+    return await JobsService(session, settings).match_job(
+        user_id=current_user.id,
+        job_id=job_id,
+        profile_id=payload.profile_id,
+        resume_id=payload.resume_id,
+    )
 
 
 @router.get("/{job_id}", response_model=JobPostingDetailOut)

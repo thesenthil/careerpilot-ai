@@ -159,3 +159,69 @@ class IngestDiscoveredJobRequest(BaseModel):
     source_url: str = Field(default="", max_length=500)
     posted_at: datetime | None = None
     auto_decode: bool = True
+
+
+class JobEvidenceItem(BaseModel):
+    requirement: str
+    requirement_type: Literal["required", "preferred"]
+    matched: bool
+    evidence_source: str = ""
+    evidence_snippet: str = ""
+
+
+class JobConstraintCheck(BaseModel):
+    label: str
+    status: Literal["matched", "partial", "mismatch"]
+    detail: str
+
+
+class JobMatchRequest(BaseModel):
+    profile_id: uuid.UUID | None = None
+    resume_id: uuid.UUID | None = None
+
+
+class JobMatchOut(BaseModel):
+    job_posting_id: uuid.UUID
+    profile_id: uuid.UUID | None
+    compatibility_score: int = Field(ge=0, le=100)
+    score_disclaimer: str = (
+        "Estimated Compatibility Score (0–100) — Indicative fit analysis, not a hiring probability."
+    )
+    skill_overlap_score: int = Field(ge=0, le=100)
+    semantic_similarity_score: int = Field(ge=0, le=100)
+    experience_alignment_score: int = Field(ge=0, le=100)
+    preference_fit_score: int = Field(ge=0, le=100)
+    matched_requirements: list[str]
+    missing_requirements: list[str]
+    evidence: list[JobEvidenceItem]
+    constraint_checks: list[JobConstraintCheck]
+    improvement_suggestions: list[str]
+    embedding_model: str
+    pgvector_used: bool
+
+
+class JobRecommendationItemOut(BaseModel):
+    job: JobPostingSummaryOut
+    match: JobMatchOut
+
+
+class JobCompareRequest(BaseModel):
+    job_ids: list[uuid.UUID] = Field(min_length=2, max_length=4)
+    profile_id: uuid.UUID | None = None
+    resume_id: uuid.UUID | None = None
+
+
+class JobCompareItemOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    company: str
+    location: str
+    work_mode: str
+    employment_type: str
+    is_india_friendly: bool
+    is_fresher_friendly: bool
+    salary_info: str
+    compatibility_score: int
+    matched_requirements: list[str]
+    missing_requirements: list[str]
+    eligibility_summary: str

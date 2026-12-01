@@ -28,12 +28,15 @@ class JobsRepository:
         employment_type: str = "",
         india_friendly: bool = False,
         fresher_friendly: bool = False,
+        with_decoding: bool = False,
     ) -> list[JobPosting]:
         stmt = (
             select(JobPosting)
             .where(JobPosting.user_id == user_id)
             .order_by(JobPosting.fetched_at.desc())
         )
+        if with_decoding:
+            stmt = stmt.options(selectinload(JobPosting.decoding))
         if saved_only:
             stmt = stmt.where(JobPosting.is_saved.is_(True))
         if work_mode:
@@ -57,6 +60,33 @@ class JobsRepository:
                 or needle in r.raw_description.lower()
             ]
         return rows
+
+    async def rank_by_pgvector(
+        self, *, user_id: uuid.UUID, query_vector: list[float], limit: int = 20
+    ) -> dict[uuid.UUID, float]:
+        """Use PostgreSQL pgvector cosine_distance (<=>) when running on Postgres."""
+        bind = self._session.get_bind()
+        if bind.dialect.name != "postgresql":
+            return {}
+        distance_expr = JobPosting.embedding.cosine_distance(query_vector)
+        stmt = (
+            select(JobPosting.id, (1.0 - distance_expr).label("sim"))
+            .where(JobPosting.user_id == user_id, JobPosting.embedding.is_not(None))
+            .order_by(distance_expr.asc())
+            .limit(limit)
+        )
+        res = await self._session.execute(stmt)
+        return {row[0]: max(0.0, min(1.0, float(row[1] or 0.0))) for row in res.all()}
+
+    async def get_jobs_by_ids(
+        self, *, user_id: uuid.UUID, job_ids: list[uuid.UUID]
+    ) -> list[JobPosting]:
+        stmt = (
+            select(JobPosting)
+            .where(JobPosting.user_id == user_id, JobPosting.id.in_(job_ids))
+            .options(selectinload(JobPosting.decoding))
+        )
+        return list((await self._session.scalars(stmt)).all())
 
     async def get_job(self, *, user_id: uuid.UUID, job_id: uuid.UUID) -> JobPosting | None:
         stmt = (
