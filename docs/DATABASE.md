@@ -79,13 +79,19 @@ erDiagram
 - **`github_analyses`**
   - `id` (`UUID`, PK), `user_id` (`UUID`, FK → `users.id` CASCADE), `profile_id` (`UUID`, FK → `profiles.id` SET NULL), `github_username` (`VARCHAR(100)`), `repo_summaries_json` (`JSONB`), `top_languages_json` (`JSONB`), `engineering_signals_json` (`JSONB` — tests, CI, docs, commit consistency), `analyzed_at` (`TIMESTAMPTZ`).
 
-### 2.3 Resumes & ATS Evidence Analyzer
+- **`achievements`** & **`profile_languages`** *(Migration `0002`)*
+  - `achievements`: `id`, `profile_id`, `title`, `context`, `date_label`, `sort_order`.
+  - `profile_languages`: `id`, `profile_id`, `name`, `proficiency`.
+- **`uploaded_resumes`** *(Migration `0003`)*
+  - `id`, `user_id`, `original_filename`, `file_extension`, `file_size_bytes`, `sha256_hex`, `storage_rel_path`, `page_count`, `extracted_text`, `parsed_draft_json`, `warnings_json`, `injection_flagged`, `parse_method`, `created_at`.
+
+### 2.3 Resumes & ATS Evidence Analyzer *(Migrations `0004` & `0005`)*
 - **`resumes`**
-  - `id` (`UUID`, PK), `user_id` (`UUID`, FK → `users.id` CASCADE), `profile_id` (`UUID`, FK → `profiles.id` SET NULL), `title` (`VARCHAR(160)`), `template_id` (`VARCHAR(40)`), `language` (`VARCHAR(10)`, default `'en'`), `active_content_json` (`JSONB`), `source_file_uri` (`TEXT`, nullable), `created_at`, `updated_at`.
+  - `id` (`UUID`, PK), `user_id` (`UUID`, FK → `users.id` CASCADE), `profile_id` (`UUID`, FK → `profiles.id` SET NULL), `title` (`VARCHAR(160)`), `template_id` (`VARCHAR(40)`), `section_order_json` (`TEXT[]`), `content_json` (`JSONB`), `created_at`, `updated_at`.
 - **`resume_versions`**
-  - `id` (`UUID`, PK), `resume_id` (`UUID`, FK → `resumes.id` CASCADE), `version_number` (`INT`), `content_json` (`JSONB`), `change_note` (`TEXT`), `docx_uri` (`TEXT`, nullable), `pdf_uri` (`TEXT`, nullable), `parity_checks_json` (`JSONB`), `created_at`.
+  - `id` (`UUID`, PK), `resume_id` (`UUID`, FK → `resumes.id` CASCADE), `version_number` (`INT`), `template_id` (`VARCHAR(40)`), `section_order_json` (`TEXT[]`), `content_json` (`JSONB`), `change_note` (`VARCHAR(240)`), `created_at`.
 - **`ats_reports`**
-  - `id` (`UUID`, PK), `user_id` (`UUID`, FK → `users.id` CASCADE), `resume_id` (`UUID`, FK → `resumes.id` CASCADE), `resume_version_id` (`UUID`, FK → `resume_versions.id` SET NULL), `job_posting_id` (`UUID`, FK → `job_postings.id` SET NULL), `overall_score` (`NUMERIC(5,2)`), `deterministic_checks_json` (`JSONB`), `claim_check_json` (`JSONB`, nullable), `keyword_gaps_json` (`JSONB`), `proposed_diffs_json` (`JSONB`), `ai_enabled` (`BOOLEAN`), `is_stale` (`BOOLEAN`, default `false`), `trace_id` (`VARCHAR(64)`), `created_at`.
+  - `id` (`UUID`, PK), `user_id` (`UUID`, FK → `users.id` CASCADE), `resume_id` (`UUID`, FK → `resumes.id` SET NULL), `uploaded_resume_id` (`UUID`, FK → `uploaded_resumes.id` SET NULL), `source_label` (`VARCHAR(180)`), `job_title` (`VARCHAR(160)`), `company_name` (`VARCHAR(160)`), `job_description` (`TEXT`), `overall_score` (`INT`), `analysis_method` (`VARCHAR(40)`), `ai_status` (`VARCHAR(60)`), `category_scores_json` (`JSONB`), `matched_skills_json` (`TEXT[]`), `missing_skills_json` (`TEXT[]`), `report_json` (`JSONB`), `created_at`.
 
 ### 2.4 Jobs, JD Decoder & Application Tracker
 - **`job_postings`**

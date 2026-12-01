@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-01  
-> **Current Phase:** Phase 2G — Phase 2 Integration, Browser E2E & Documentation (In Progress on `feature/phase-2-resume-ats`)  
-> **Status:** 🟢 Phase 2F Complete (`phase-2f-ats-analyzer-complete`) · Verifying End-to-End Integration & Docs
+> **Current Phase:** Phase 2 Complete (`phase-2g-resume-ats-complete` on `feature/phase-2-resume-ats`) — Ready for Phase 3 Review & Approval  
+> **Status:** 🟢 Phase 2 (2A–2G) Complete · Live Gemini Verification Pending User `GEMINI_API_KEY`
 
 ---
 
@@ -18,7 +18,7 @@
 | **Phase 2D** | AI Resume Builder & 4 ATS Templates | 🟢 **Complete** | Migration `0004` on PostgreSQL, split-screen editor (all sections), 4 templates, autosave, undo/redo, version restore, truth-guarded AI (`12/12` backend tests, frontend lint/typecheck/tests pass) | `modules/resume/`, `/resumes` workspace |
 | **Phase 2E** | PDF & DOCX Document Export | 🟢 **Complete** | Single-source `python-docx` + PyMuPDF Story selectable-text PDF across all 4 templates, multi-page flow, text-layer parity verification, IDOR checks (`14/14` tests pass) | `adapters/documents/exporter.py`, `/resumes/{id}/export` |
 | **Phase 2F** | Hybrid ATS Resume Analyzer | 🟢 **Complete** | Migration `0005` on PostgreSQL, deterministic 10-category scoring + evidence citations + optional consent-gated Gemini review + safe apply & before/after compare (`16/16` backend tests pass) | `modules/ats/`, `/ats` workspace |
-| **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟡 **In Progress** | Full workflow + live Postgres + browser screenshots + docs | Release readiness |
+| **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
 | **Phase 3** | JD Decoder, Job Matching & AI Application Copilot | ⚪ Pending | JD parser schema tests, matcher scoring, Kanban tracker | Module 3 + JD Decoder, Application Copilot |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | ⚪ Pending | GitHub API mock tests, gap graph, RAG roadmap tests | Modules 6, 7 + GitHub Analyzer |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |
@@ -37,7 +37,17 @@
 
 ---
 
-## 3. Architectural Decision Log (ADR)
+## 3. Phase 2 Verification Record (2A–2G)
+
+- **Database & Migrations:** PostgreSQL 16 (`pgvector`) & Redis 7 healthy; Alembic migrations `0002_phase2a_profile_ext` through `0005_phase2f_ats_reports (head)` applied cleanly (`upgrade -> downgrade -> upgrade`).
+- **Backend (`backend/`):** `ruff check` (0 issues), `mypy --strict` (0 issues across 50 source files), `pytest` (**16/16 passed**: auth, health, profiles, uploads & malware/IDOR guards, Gemini `AIGateway` mocked & quota/timeout/consent tests, resume builder & truth-guarded AI, single-source DOCX/PDF export parity, and hybrid ATS analyzer + compare/apply).
+- **Frontend (`frontend/`):** `tsc --noEmit` (0 errors), `eslint src` (0 errors), `vitest run` (**5/5 tests across 4 files**), `next build` (**20/20 routes built cleanly**).
+- **Live Browser E2E (`http://localhost:3000`):** Verified landing theme/mobile -> `/register` -> `/profile` persistence -> `/resumes/upload` (invalid PDF `400` with `trace_id`, valid PDF parse, `503` missing-key alert on AI parse, import to profile) -> `/resumes/[id]` split editor across templates + PyMuPDF `100%` text-layer parity verification + PDF & DOCX export -> `/ats` compatibility score (`72/100`), 10 category sub-scores, matched/missing skills, citations, weak bullets, and transparent deterministic fallback banner with zero uncaught console or page errors.
+- **Pending Live External AI Check:** `GEMINI_API_KEY` in `backend/.env` is intentionally unset; offline mocked tests verify schema validation, consent checks, rate limiting, retries, and fallback behavior. Live Gemini (`gemini-3.5-flash-lite` / `gemini-3.8-flash`) calls activate immediately once a user supplies `GEMINI_API_KEY`.
+
+---
+
+## 4. Architectural Decision Log (ADR)
 
 | ID | Date | Decision | Rationale |
 |---|---|---|---|

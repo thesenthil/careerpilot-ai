@@ -41,21 +41,23 @@
 
 ---
 
-## 3. AI Resume Builder & ATS Resume Analyzer
+## 3. AI Resume Builder, Uploads & ATS Resume Analyzer
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` / `POST` | `/resumes` | List user's resumes or create from a Profile + Template |
-| `GET` / `PATCH` / `DELETE` | `/resumes/{resume_id}` | Read, update constrained rich-text content, or delete |
-| `POST` | `/resumes/{resume_id}/tailor` | AI tailor resume against `job_posting_id` (Truth-Guard enforced, returns diff proposals) |
-| `POST` | `/resumes/{resume_id}/versions` | Save immutable snapshot version |
-| `GET` | `/resumes/{resume_id}/versions` | List version history |
-| `POST` | `/resumes/{resume_id}/export` | Generate single-source DOCX + ATS-safe PDF + `checks.json` extraction parity |
-| `GET` | `/resumes/{resume_id}/preview-pdf` | Stream rendered PDF for split-pane ping-pong preview |
-| `POST` | `/ats/analyze` | Run deterministic evidence checks + optional Gemini `ClaimCheck` & 10s scan |
-| `GET` | `/ats/reports` | List ATS reports (filter by `resume_id` or `job_posting_id`) |
-| `GET` | `/ats/reports/{report_id}` | Fetch detailed Role Evidence Score, ClaimCheck verdicts, keyword gaps, and diffs |
-| `POST` | `/ats/reports/{report_id}/apply-diff` | Apply one user-approved rewrite diff (verifying exact span match) |
+| `GET` | `/ai/status` | Report active AI provider, configured flag, and fast/reasoning model names |
+| `POST` / `GET` | `/uploads` | Upload PDF/DOCX resume with validation/sanitization or list upload history |
+| `GET` / `PATCH` / `DELETE` | `/uploads/{upload_id}` | Inspect/edit parsed draft, run optional AI extraction (`/ai-parse`), merge (`/apply-to-profile`), or securely delete |
+| `GET` / `POST` | `/resumes` | List user's resumes or create (`blank`, `profile`, `upload`) across 4 ATS templates |
+| `GET` / `PATCH` / `DELETE` | `/resumes/{resume_id}` | Read, autosave content/template/section order, duplicate (`/duplicate`), or delete |
+| `POST` | `/resumes/{resume_id}/ai/summary` · `ai/improve-bullets` · `ai/tailor` | Grounded AI proposals returned cleanly for explicit user approval (never auto-applied) |
+| `POST` / `GET` | `/resumes/{resume_id}/versions` | Save/list immutable snapshots and restore (`/versions/{version_id}/restore`) |
+| `POST` | `/resumes/{resume_id}/export` | Single-source DOCX (`python-docx`) or selectable-text PDF (`PyMuPDF Story`) download (`?format=pdf\|docx`) |
+| `GET` | `/resumes/{resume_id}/export-checks` | Automated DOCX-vs-PDF selectable text-layer parity verification |
+| `POST` | `/ats/analyze` · `/ats/analyze-upload` | Hybrid deterministic 10-category + optional consent-gated Gemini ATS compatibility report |
+| `GET` / `DELETE` | `/ats/reports` · `/ats/reports/{report_id}` | List history, inspect detailed evidence citations/weak bullets/actions, or delete |
+| `GET` | `/ats/compare` | Side-by-side before/after score deltas & newly matched skills (`?before_id=...&after_id=...`) |
+| `POST` | `/ats/reports/{report_id}/apply` | Apply truth-safe ATS suggestions onto resume snapshot + optional automatic re-score |
 
 ---
 

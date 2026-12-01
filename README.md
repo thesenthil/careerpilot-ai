@@ -61,7 +61,7 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
 
 ## Documentation Index
 
-> **Current Phase:** Phase 1 — Foundation Complete & Verified (`phase-1-foundation-complete`). Ready for Phase 2 upon approval.
+> **Current Phase:** Phase 2 — AI Resume Builder, Single-Source Export & Hybrid ATS Analyzer Complete (`feature/phase-2-resume-ats`). Live Gemini API verification remains pending a user-supplied `GEMINI_API_KEY` in `backend/.env` (free-tier defaults: `gemini-3.5-flash-lite` and `gemini-3.8-flash`).
 
 ### Quickstart (Local Development)
 

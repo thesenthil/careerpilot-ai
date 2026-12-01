@@ -45,7 +45,7 @@ flowchart LR
 | Agent / Service | Inputs | Outputs (Pydantic Schema) | Truth / Safety Constraint |
 |---|---|---|---|
 | **Resume Parser** | Extracted PDF/DOCX text | `ParsedProfileDraft` | Marks uncertain fields as low-confidence; never guesses missing dates/employers. |
-| **ATS Analyzer + ClaimCheck** | Resume JSON + JD + Deterministic Report | `ClaimCheckReport` (`evidence_map`, `unverified_claims`, `exact_diffs`, `recruiter_scan`) | Diffs must match an exact unique substring in the resume; never fabricates skills. |
+| **ATS Analyzer + ClaimCheck** | Resume JSON/upload + JD + Deterministic Report | `ATSAnalysisAI` (`recruiter_10s_scan`, `requirement_evidence`, `weak_bullets_feedback`, `prioritized_actions`, `semantic_relevance_score`) | Enforces explicit `ai_processing` consent, falls back to deterministic report if key/quota unavailable, and never fabricates unverified skills. |
 | **JD Decoder** | Raw job description text | `DecodedJD` (`must_have`, `nice_to_have`, `seniority`, `buzzwords`, `red_flags`) | Quotes evidence phrases from the JD. |
 | **Application Copilot** | Verified Profile + Decoded JD + Tone | `CopilotDraft` (`cover_letter`, `outreach_email`, `qa_items`, `used_facts[]`) | Every claim links back to a verified profile entry ID. |
 | **Skill Gap & Roadmap Planner** | Profile + GitHub + Interview Memory + Target JDs | `SkillGapMatrix` + `RoadmapPlan` | Grounded in curated RAG learning resources. |
