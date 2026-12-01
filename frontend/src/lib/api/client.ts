@@ -178,3 +178,59 @@ export async function apiUpload<T>(
 
   return (await response.json()) as T;
 }
+
+export interface BinaryDownloadResult {
+  blob: Blob;
+  filename: string;
+  headers: Headers;
+}
+
+export async function apiDownload(
+  path: string,
+  fallbackFilename: string,
+  method: "POST" | "GET" = "POST",
+  retryOn401 = true
+): Promise<BinaryDownloadResult> {
+  const traceId = generateTraceId();
+  const headers: Record<string, string> = {
+    "x-trace-id": traceId,
+  };
+  const token = getStoredAccessToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers,
+    credentials: "include",
+  });
+
+  if (response.status === 401 && retryOn401) {
+    const newToken = await attemptTokenRefresh();
+    if (newToken) {
+      return apiDownload(path, fallbackFilename, method, false);
+    }
+  }
+
+  if (!response.ok) {
+    let problem: ProblemDetails | undefined;
+    try {
+      problem = (await response.json()) as ProblemDetails;
+    } catch {
+      problem = undefined;
+    }
+    throw new ApiError(
+      problem?.detail || `Download failed with status ${response.status}`,
+      response.status,
+      problem?.trace_id || response.headers.get("x-trace-id") || traceId,
+      problem
+    );
+  }
+
+  const disposition = response.headers.get("content-disposition") || "";
+  const nameMatch = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = nameMatch?.[1] || fallbackFilename;
+  const blob = await response.blob();
+  return { blob, filename, headers: response.headers };
+}

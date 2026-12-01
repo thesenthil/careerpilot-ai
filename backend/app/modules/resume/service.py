@@ -4,12 +4,18 @@ import hashlib
 import json
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, cast
 
 from fastapi import status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.documents.exporter import (
+    export_filename,
+    render_resume_docx,
+    render_resume_pdf,
+    verify_export_parity,
+)
 from app.adapters.documents.parser import (
     DocumentValidationError,
     parse_resume_text,
@@ -37,6 +43,7 @@ from app.modules.resume.schemas import (
     AISummaryRequest,
     AITailorResumeRequest,
     ApplyDraftToProfileRequest,
+    ExportParityOut,
     ParsedResumeDraft,
     ResumeAchievementItem,
     ResumeCertificationItem,
@@ -48,6 +55,7 @@ from app.modules.resume.schemas import (
     ResumeLanguageItem,
     ResumeProjectItem,
     ResumeUpdateRequest,
+    TemplateId,
     UpdateParsedDraftRequest,
 )
 
@@ -677,3 +685,60 @@ class ResumeBuilderService:
             response_schema=ResumeTailorSuggestionAI,
             tier="reasoning",
         )
+
+    async def export_resume(
+        self,
+        *,
+        user_id: uuid.UUID,
+        resume_id: uuid.UUID,
+        fmt: Literal["pdf", "docx"],
+    ) -> tuple[bytes, str, str, ExportParityOut]:
+        """Generate single-source PDF or DOCX plus automated PyMuPDF parity report."""
+        resume = await self.get_resume(user_id=user_id, resume_id=resume_id)
+        content = ResumeContent.model_validate(resume.content_json)
+        tmpl = cast(TemplateId, resume.template_id)
+        order = list(resume.section_order_json or DEFAULT_SECTION_ORDER)
+
+        docx_bytes = render_resume_docx(
+            title=resume.title,
+            template_id=tmpl,
+            section_order=order,
+            content=content,
+        )
+        pdf_bytes = render_resume_pdf(
+            title=resume.title,
+            template_id=tmpl,
+            section_order=order,
+            content=content,
+        )
+        parity = verify_export_parity(docx_bytes=docx_bytes, pdf_bytes=pdf_bytes)
+        filename = export_filename(resume.title, tmpl, fmt)
+        report = ExportParityOut(
+            format=fmt,
+            filename=filename,
+            pdf_pages=parity.pdf_pages,
+            pdf_char_count=parity.pdf_char_count,
+            docx_char_count=parity.docx_char_count,
+            token_parity_ratio=parity.token_parity_ratio,
+            selectable_text_verified=parity.selectable_text_verified,
+            missing_tokens_sample=parity.missing_tokens_sample,
+            passed=parity.passed,
+        )
+        if fmt == "docx":
+            media_type = (
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            )
+            return docx_bytes, media_type, filename, report
+        return pdf_bytes, "application/pdf", filename, report
+
+    async def check_export_parity(
+        self,
+        *,
+        user_id: uuid.UUID,
+        resume_id: uuid.UUID,
+    ) -> ExportParityOut:
+        """Return text-layer extraction parity metrics across DOCX and PDF outputs."""
+        _, _, _, report = await self.export_resume(
+            user_id=user_id, resume_id=resume_id, fmt="pdf"
+        )
+        return report

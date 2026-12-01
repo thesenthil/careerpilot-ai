@@ -1,9 +1,9 @@
 """AI Resume Builder, templates, versioning, and grounded AI writing endpoints."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.gateway import AIGateway
@@ -21,6 +21,7 @@ from app.modules.resume.schemas import (
     AIBulletImproveRequest,
     AISummaryRequest,
     AITailorResumeRequest,
+    ExportParityOut,
     ResumeCreateRequest,
     ResumeDetailOut,
     ResumeSummaryOut,
@@ -188,4 +189,42 @@ async def ai_tailor_resume(
 ) -> AIGenerationResult[ResumeTailorSuggestionAI]:
     return await ResumeBuilderService(session).tailor_for_job(
         user_id=current_user.id, resume_id=resume_id, payload=payload, gateway=gateway
+    )
+
+
+@router.post("/{resume_id}/export")
+async def export_resume(
+    resume_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    format: Literal["pdf", "docx"] = Query(default="pdf"),
+) -> Response:
+    content_bytes, media_type, filename, parity = await ResumeBuilderService(
+        session
+    ).export_resume(
+        user_id=current_user.id,
+        resume_id=resume_id,
+        fmt=format,
+    )
+    return Response(
+        content=content_bytes,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "x-export-parity-score": str(parity.token_parity_ratio),
+            "x-export-parity-passed": "true" if parity.passed else "false",
+            "x-export-pdf-pages": str(parity.pdf_pages),
+        },
+    )
+
+
+@router.get("/{resume_id}/export-checks", response_model=ExportParityOut)
+async def get_export_parity_checks(
+    resume_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ExportParityOut:
+    return await ResumeBuilderService(session).check_export_parity(
+        user_id=current_user.id, resume_id=resume_id
     )

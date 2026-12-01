@@ -33,7 +33,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["x-trace-id"],
+        expose_headers=[
+            "x-trace-id",
+            "content-disposition",
+            "x-export-parity-score",
+            "x-export-parity-passed",
+            "x-export-pdf-pages",
+        ],
     )
 
     @app.middleware("http")

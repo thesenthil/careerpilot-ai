@@ -7,6 +7,8 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  Download,
+  FileCheck2,
   History,
   Plus,
   Redo2,
@@ -32,6 +34,7 @@ import {
   type AIBulletImprovementProposal,
   type AISummaryProposal,
   type AITailorProposal,
+  type ExportParityResult,
   type ResumeContent,
   type ResumeVersion,
   type TemplateId,
@@ -66,6 +69,8 @@ export default function ResumeEditorPage() {
   const [summaryProposal, setSummaryProposal] = useState<AISummaryProposal | null>(null);
   const [bulletProposal, setBulletProposal] = useState<AIBulletImprovementProposal | null>(null);
   const [tailorProposal, setTailorProposal] = useState<AITailorProposal | null>(null);
+  const [exportBusy, setExportBusy] = useState<"pdf" | "docx" | "check" | null>(null);
+  const [parityInfo, setParityInfo] = useState<ExportParityResult | null>(null);
   const [feedback, setFeedback] = useState<{
     variant: "success" | "error";
     message: string;
@@ -253,6 +258,57 @@ export default function ResumeEditorPage() {
     }
   }
 
+  async function runExport(fmt: "pdf" | "docx") {
+    if (!state) return;
+    setExportBusy(fmt);
+    setFeedback(null);
+    try {
+      await persistNow(state);
+      const res = await resumesApi.exportDocument(resumeId, fmt);
+      const parityStr =
+        res.parityScore !== null ? ` · Text parity ${Math.round(res.parityScore * 100)}%` : "";
+      setFeedback({
+        variant: "success",
+        message: `Downloaded ${res.filename}${parityStr}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        variant: "error",
+        message: err instanceof ApiError ? err.message : `Failed to export ${fmt.toUpperCase()}.`,
+        traceId: err instanceof ApiError ? err.traceId : undefined,
+      });
+    } finally {
+      setExportBusy(null);
+    }
+  }
+
+  async function runParityCheck() {
+    if (!state) return;
+    setExportBusy("check");
+    setFeedback(null);
+    try {
+      await persistNow(state);
+      const result = await resumesApi.checkExportParity(resumeId);
+      setParityInfo(result);
+      setFeedback({
+        variant: result.passed ? "success" : "error",
+        message: `PyMuPDF verification: ${result.pdf_pages} page(s), ${Math.round(
+          result.token_parity_ratio * 100
+        )}% DOCX/PDF text parity, selectable text ${
+          result.selectable_text_verified ? "verified" : "missing"
+        }.`,
+      });
+    } catch (err) {
+      setFeedback({
+        variant: "error",
+        message: err instanceof ApiError ? err.message : "Export parity check failed.",
+        traceId: err instanceof ApiError ? err.traceId : undefined,
+      });
+    } finally {
+      setExportBusy(null);
+    }
+  }
+
   if (loading || !state) {
     return (
       <div className="space-y-4">
@@ -307,6 +363,33 @@ export default function ResumeEditorPage() {
           <Button size="sm" variant="secondary" onClick={handleCreateVersion}>
             <Save className="h-4 w-4" />
             Save Snapshot
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void runExport("docx")}
+            disabled={exportBusy !== null}
+          >
+            <Download className="h-4 w-4" />
+            {exportBusy === "docx" ? "Exporting..." : "DOCX"}
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => void runExport("pdf")}
+            disabled={exportBusy !== null}
+          >
+            <Download className="h-4 w-4" />
+            {exportBusy === "pdf" ? "Exporting..." : "Export PDF"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void runParityCheck()}
+            disabled={exportBusy !== null}
+            title="Verify PDF selectable text layer and DOCX layout parity"
+          >
+            <FileCheck2 className="h-4 w-4" />
+            {parityInfo ? `${Math.round(parityInfo.token_parity_ratio * 100)}% Parity` : "Verify Export"}
           </Button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiDownload, apiRequest } from "./client";
 
 export type TemplateId =
   | "professional"
@@ -171,6 +171,18 @@ export interface AITailorProposal {
   usage: AIUsageMetrics;
 }
 
+export interface ExportParityResult {
+  format: "pdf" | "docx" | null;
+  filename: string;
+  pdf_pages: number;
+  pdf_char_count: number;
+  docx_char_count: number;
+  token_parity_ratio: number;
+  selectable_text_verified: boolean;
+  missing_tokens_sample: string[];
+  passed: boolean;
+}
+
 export const resumesApi = {
   async list(): Promise<ResumeSummary[]> {
     return apiRequest<ResumeSummary[]>("/api/v1/resumes");
@@ -262,5 +274,36 @@ export const resumesApi = {
       method: "POST",
       body: JSON.stringify({ job_title, job_description }),
     });
+  },
+
+  async exportDocument(
+    id: string,
+    format: "pdf" | "docx"
+  ): Promise<{ filename: string; parityScore: number | null; pdfPages: number | null }> {
+    const res = await apiDownload(
+      `/api/v1/resumes/${id}/export?format=${format}`,
+      `resume.${format}`,
+      "POST"
+    );
+    const url = window.URL.createObjectURL(res.blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = res.filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+
+    const scoreRaw = res.headers.get("x-export-parity-score");
+    const pagesRaw = res.headers.get("x-export-pdf-pages");
+    return {
+      filename: res.filename,
+      parityScore: scoreRaw ? Number(scoreRaw) : null,
+      pdfPages: pagesRaw ? Number(pagesRaw) : null,
+    };
+  },
+
+  async checkExportParity(id: string): Promise<ExportParityResult> {
+    return apiRequest<ExportParityResult>(`/api/v1/resumes/${id}/export-checks`);
   },
 };

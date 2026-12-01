@@ -246,3 +246,17 @@ class AIBulletImproveRequest(BaseModel):
 class AITailorResumeRequest(BaseModel):
     job_title: str = Field(default="", max_length=160)
     job_description: str = Field(min_length=20, max_length=15000)
+
+
+class ExportParityOut(BaseModel):
+    """Automated text-layer extraction & DOCX/PDF parity verification summary."""
+
+    format: Literal["pdf", "docx"] | None = None
+    filename: str
+    pdf_pages: int
+    pdf_char_count: int
+    docx_char_count: int
+    token_parity_ratio: float
+    selectable_text_verified: bool
+    missing_tokens_sample: list[str]
+    passed: bool
