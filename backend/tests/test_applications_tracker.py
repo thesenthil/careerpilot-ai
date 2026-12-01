@@ -115,6 +115,24 @@ async def test_application_pipeline_analytics_and_safe_csv(client: AsyncClient) 
     assert formula_row["role_title"].startswith("'+")
     assert formula_row["notes"].startswith("'@")
 
+    # Copilot draft linked via job_posting_id reflects cleanly in Tracker document_count
+    prof = await client.post(
+        "/api/v1/profiles",
+        headers=headers,
+        json={"name": "SWE", "headline": "Backend SWE", "experience_level": "fresher"},
+    )
+    assert prof.status_code == 201
+    draft = await client.post(
+        "/api/v1/copilot/generate",
+        headers=headers,
+        json={"doc_type": "cover_letter", "job_posting_id": job_id, "use_ai": False},
+    )
+    assert draft.status_code == 201
+    listed_apps = await client.get("/api/v1/applications", headers=headers)
+    assert listed_apps.status_code == 200
+    tracked_row = next(a for a in listed_apps.json() if a["id"] == app_data["id"])
+    assert tracked_row["document_count"] == 1
+
 
 async def test_application_tracker_idor_isolation(client: AsyncClient) -> None:
     headers_a = await _register(client, "tracker-a@example.com")

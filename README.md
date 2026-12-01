@@ -61,7 +61,7 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
 
 ## Documentation Index
 
-> **Current Phase:** Phase 2 Complete & Live Gemini AI Verified (`phase-2-live-ai-verified` on `feature/phase-2-resume-ats`). Free-tier active models verified: `gemini-3.5-flash-lite` & `gemini-3.8-flash` (with automatic fast-model failover on `503` load spikes). Ready for Phase 3 review & approval.
+> **Current Phase:** Phase 3 Complete & Live Verified (`phase-3g-complete` on `feature/phase-3-job-matching-copilot`). Public job discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` + `all-MiniLM-L6-v2` matching, JD Decoder, AI Application Copilot (6 formats), and Smart Application Tracker (Kanban/Table + CSV export) are implemented and live verified. Ready for Phase 4 approval.
 
 ### Quickstart (Local Development)
 

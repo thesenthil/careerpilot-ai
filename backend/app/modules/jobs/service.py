@@ -282,12 +282,16 @@ class JobsService:
                         eligibility = ai_res.data.eligibility_summary[:480]
                     if ai_res.data.seniority_label.strip():
                         seniority = ai_res.data.seniority_label[:50]
+                    req_seen = {x.lower() for x in req_skills}
                     for s in ai_res.data.must_have_skills:
-                        if s not in req_skills:
+                        if s.lower() not in req_seen:
                             req_skills.append(s)
+                            req_seen.add(s.lower())
+                    pref_seen = {x.lower() for x in pref_skills}
                     for s in ai_res.data.nice_to_have_skills:
-                        if s not in pref_skills and s not in req_skills:
+                        if s.lower() not in pref_seen and s.lower() not in req_seen:
                             pref_skills.append(s)
+                            pref_seen.add(s.lower())
                     if ai_res.data.responsibilities:
                         responsibilities = ai_res.data.responsibilities[:10]
                     if ai_res.data.terminology_explained:

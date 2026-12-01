@@ -112,20 +112,30 @@ class ApplicationsRepository:
         return await self._session.scalar(stmt)
 
     async def count_documents_for_applications(
-        self, *, user_id: uuid.UUID, app_ids: list[uuid.UUID]
+        self, *, user_id: uuid.UUID, apps: list[Application]
     ) -> dict[uuid.UUID, int]:
-        if not app_ids:
+        if not apps:
             return {}
-        stmt = (
-            select(CopilotDocument.application_id, func.count(CopilotDocument.id))
-            .where(
-                CopilotDocument.user_id == user_id,
-                CopilotDocument.application_id.in_(app_ids),
-            )
-            .group_by(CopilotDocument.application_id)
-        )
+        app_ids = {a.id for a in apps}
+        job_ids = {a.job_posting_id for a in apps if a.job_posting_id is not None}
+        stmt = select(
+            CopilotDocument.id,
+            CopilotDocument.application_id,
+            CopilotDocument.job_posting_id,
+        ).where(CopilotDocument.user_id == user_id)
         rows = (await self._session.execute(stmt)).all()
-        return {row[0]: int(row[1]) for row in rows if row[0] is not None}
+        docs_per_app: dict[uuid.UUID, set[uuid.UUID]] = {aid: set() for aid in app_ids}
+        job_to_apps: dict[uuid.UUID, list[uuid.UUID]] = {jid: [] for jid in job_ids}
+        for app in apps:
+            if app.job_posting_id is not None:
+                job_to_apps[app.job_posting_id].append(app.id)
+        for doc_id, app_id, job_id in rows:
+            if app_id in docs_per_app:
+                docs_per_app[app_id].add(doc_id)
+            if job_id in job_to_apps:
+                for target_app_id in job_to_apps[job_id]:
+                    docs_per_app[target_app_id].add(doc_id)
+        return {aid: len(dids) for aid, dids in docs_per_app.items()}
 
     async def create_application(self, app: Application) -> Application:
         self._session.add(app)

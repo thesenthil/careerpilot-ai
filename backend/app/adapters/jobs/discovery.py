@@ -539,7 +539,7 @@ async def discover_real_jobs(
                 continue
             searchable = (
                 f"{item.title} {item.company} {item.location} "
-                f"{' '.join(item.tags)} {item.description[:600]}"
+                f"{' '.join(item.tags)} {item.description}"
             ).lower()
             if q_lower and q_lower not in searchable:
                 continue

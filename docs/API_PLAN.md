@@ -131,3 +131,11 @@
 | `GET` | `/analytics/dashboard` | Aggregated metrics for Recharts (ATS trends, interview scores, coding velocity, application funnel) |
 | `GET` | `/gamification/status` | Get XP, tier, streak count, streak freezes, active quests, and earned badges |
 | `POST` | `/gamification/quests/{quest_id}/claim` | Claim completed quest reward |
+
+---
+
+## 9. Verified Implemented Endpoints Added in Phase 3
+
+- **Jobs Discovery & Decoder (`/api/v1/jobs/*`):** `/jobs/connectors`, `/jobs/discover`, `/jobs/ingest-discovered`, `/jobs/import-url`, `/jobs/{id}/decode`, `/jobs/{id}/match`, `/jobs/recommendations`, `/jobs/compare`, `/jobs/{id}/save`
+- **AI Application Copilot (`/api/v1/copilot/*`):** `/copilot/generate` (6 formats + Truth Guard + consent gating), `/copilot/documents`, `/copilot/documents/{id}`, `/copilot/documents/{id}/versions`, `/copilot/documents/{id}/export?format=pdf|docx`
+- **Smart Application Tracker (`/api/v1/applications/*`):** `/applications`, `/applications/analytics`, `/applications/export.csv` (formula-injection safe), `/applications/{id}`, `/applications/{id}/status`

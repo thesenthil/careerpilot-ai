@@ -5,7 +5,8 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -68,7 +69,7 @@ class JobsRepository:
         bind = self._session.get_bind()
         if bind.dialect.name != "postgresql":
             return {}
-        distance_expr = JobPosting.embedding.cosine_distance(query_vector)
+        distance_expr = cast(JobPosting.embedding, Vector(384)).cosine_distance(query_vector)
         stmt = (
             select(JobPosting.id, (1.0 - distance_expr).label("sim"))
             .where(JobPosting.user_id == user_id, JobPosting.embedding.is_not(None))

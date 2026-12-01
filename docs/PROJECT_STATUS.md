@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-01  
-> **Current Phase:** Phase 3G — Full Integration, Live Verification & Documentation (In Progress on `feature/phase-3-job-matching-copilot` · 3A–3F Complete)  
-> **Status:** 🟢 Phase 2 Live AI Verified (`3b645a2`) · 🟢 3A–3F Complete (`0008_phase3e_copilot`, Copilot & Tracker verified)
+> **Current Phase:** Phase 3 Complete & Verified (`phase-3g-complete` on `feature/phase-3-job-matching-copilot` · 3A–3G Complete)  
+> **Status:** 🟢 Phase 2 Live AI Verified (`3b645a2`) · 🟢 Phase 3 Complete & Live Verified (`0008_phase3e_copilot`, Discovery + `pgvector` + JD Decoder + Copilot + Tracker) · Ready for Phase 4 Review & Approval
 
 ---
 
@@ -19,7 +19,7 @@
 | **Phase 2E** | PDF & DOCX Document Export | 🟢 **Complete** | Single-source `python-docx` + PyMuPDF Story selectable-text PDF across all 4 templates, multi-page flow, text-layer parity verification, IDOR checks (`14/14` tests pass) | `adapters/documents/exporter.py`, `/resumes/{id}/export` |
 | **Phase 2F** | Hybrid ATS Resume Analyzer | 🟢 **Complete** | Migration `0005` on PostgreSQL, deterministic 10-category scoring + evidence citations + optional consent-gated Gemini review + safe apply & before/after compare (`16/16` backend tests pass) | `modules/ats/`, `/ats` workspace |
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
-| **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟡 **In Progress** | **3A–3F Complete** (`0008_phase3e_copilot`, Kanban/Table Tracker, analytics, CSV formula safety, Copilot verified); running **3G Live & E2E Verification** | `modules/applications/`, `applications/page.tsx` |
+| **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟢 **Complete** | **3A–3G Verified:** `0008_phase3e_copilot`, live discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` HNSW + `all-MiniLM-L6-v2`, Gemini JD Decoder & Copilot (6 formats + Truth Guard + PDF/DOCX), Kanban/Table Tracker + CSV safety, `31/31` backend pytest, `7/7` frontend vitest, `22/22` Next.js build routes, live browser E2E passed | `jobs/`, `applications/`, `copilot-studio.tsx` |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | ⚪ Pending | GitHub API mock tests, gap graph, RAG roadmap tests | Modules 6, 7 + GitHub Analyzer |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |
 | **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |
@@ -52,7 +52,19 @@
 
 ---
 
-## 4. Architectural Decision Log (ADR)
+## 4. Phase 3 Verification Record (3A–3G)
+
+- **Database & Migrations:** PostgreSQL 16 (`pgvector`) & Redis 7 healthy; Alembic migrations `0006_phase3a_jobs_jd`, `0007_phase3c_profile_pgvector` (HNSW `ix_job_postings_embedding_hnsw` index on `job_postings.embedding` + `profiles.embedding`), and `0008_phase3e_copilot` (`applications` & `copilot_documents` tables) applied cleanly on PostgreSQL without data loss.
+- **Live Public Job Discovery (`discovery.py`):** Verified against real public unauthenticated feeds (`Remotive`, `Arbeitnow`, `Greenhouse` `stripe`/`databricks`, `Lever` `spotify`/`palantir` returning live job postings with `ProviderFetchStatus`, TTL caching, deduplication, and India/fresher prioritization; graceful degradation per provider when an endpoint is unavailable/times out; zero invented vacancies).
+- **SSRF & Prompt Injection Hardening (`url_importer.py`):** Verified URL validation blocks loopback (`127.0.0.1`), private IPv4/IPv6 ranges, AWS/GCP/Azure metadata IPs (`169.254.169.254`), and unsafe HTTP redirects (`302` -> loopback) with HTTP `400`, while wrapping untrusted JD content in delimiters cleanly.
+- **Embeddings & Live PostgreSQL `pgvector`:** Installed `sentence-transformers 6.3.0` (`CPU`) on `D:`; cached `all-MiniLM-L6-v2` (384-dim) in `backend/data/models/`; fixed `Vector384Type` PostgreSQL SQL comparator via explicit `cast(JobPosting.embedding, Vector(384)).cosine_distance(...)`; live verification (`verify_phase3_live.py`) confirmed SQL `<=>` ranking (`top_similarity=0.7473`) and explainable Hybrid Match (`81/100`) with explicit disclaimer.
+- **Live Gemini AI (`verify_phase3_live.py`):** Confirmed live free-tier `gemini-3.5-flash-lite` JD Decoder (`hybrid_ai`, 386 tokens) and live Copilot `cover_letter` (`fallback_from_tier=reasoning -> gemini-3.5-flash-lite`, 676 tokens) with missing requirements (`REST APIs`, `Kubernetes`, `Terraform`) transparently surfaced rather than claimed.
+- **AI Application Copilot & Smart Application Tracker:** Implemented all 6 Copilot document formats, consent gate, Truth-Guard numeric/skill detection, linear version history (`v1`, `v2`), DOCX & selectable-text PDF exports, Kanban + Table pipeline tracker across 8 stages with audit history, resume version linking, funnel analytics, and CSV formula-injection neutralization (`'=+-@`).
+- **Live Browser E2E (`http://localhost:3000`):** Verified full user journey across `/register` -> `/dashboard` (`API Connected`) -> `/profile` -> `/jobs` (live Python discovery across 6 public sources -> SSRF `127.0.0.1:8000` URL block `400` -> manual JD decode -> `87/100` match + disclaimer -> live Gemini AI enrichment -> `Track in Pipeline`) -> `/copilot` (live Gemini `cover_letter` `v1` + Truth Guard + `v2` linear version + PDF & DOCX downloads) -> `/applications` (Kanban stage transition `Saved -> Interview`, `Interview Conversion 100%`, Table view, `careerpilot_applications.csv` export) + Light/Dark toggle & `390x844` mobile layout check with zero console or 5xx errors; synthetic E2E test account cleaned up from DB afterward.
+
+---
+
+## 5. Architectural Decision Log (ADR)
 
 | ID | Date | Decision | Rationale |
 |---|---|---|---|

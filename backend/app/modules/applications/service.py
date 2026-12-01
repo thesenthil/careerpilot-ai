@@ -135,12 +135,19 @@ class CopilotService:
         )
         job = await self._resolve_job(user_id=user_id, job_posting_id=payload.job_posting_id)
 
-        if payload.application_id is not None:
+        resolved_application_id = payload.application_id
+        if resolved_application_id is not None:
             app_row = await self._repo.get_application(
-                user_id=user_id, application_id=payload.application_id
+                user_id=user_id, application_id=resolved_application_id
             )
             if app_row is None:
                 raise NotFoundError("Application record not found.")
+        elif job is not None:
+            tracked = await self._repo.get_application_by_job(
+                user_id=user_id, job_posting_id=job.id
+            )
+            if tracked is not None:
+                resolved_application_id = tracked.id
 
         bundle = build_candidate_bundle(profile=profile, resume_content=resume_content)
         det = generate_deterministic_copilot_draft(
@@ -252,7 +259,7 @@ class CopilotService:
         doc = CopilotDocument(
             user_id=user_id,
             job_posting_id=job.id if job is not None else None,
-            application_id=payload.application_id,
+            application_id=resolved_application_id,
             profile_id=profile.id,
             resume_id=resolved_resume_id,
             parent_document_id=None,
@@ -447,7 +454,7 @@ class ApplicationTrackerService:
     ) -> list[ApplicationOut]:
         apps = await self._repo.list_applications(user_id=user_id, status=status, q=q)
         counts = await self._repo.count_documents_for_applications(
-            user_id=user_id, app_ids=[a.id for a in apps]
+            user_id=user_id, apps=apps
         )
         return [_to_application_out(a, counts.get(a.id, 0)) for a in apps]
 
@@ -458,7 +465,7 @@ class ApplicationTrackerService:
         if app is None:
             raise NotFoundError("Application record not found.")
         counts = await self._repo.count_documents_for_applications(
-            user_id=user_id, app_ids=[app.id]
+            user_id=user_id, apps=[app]
         )
         return _to_application_out(app, counts.get(app.id, 0))
 
@@ -486,7 +493,7 @@ class ApplicationTrackerService:
             )
             if existing is not None:
                 counts = await self._repo.count_documents_for_applications(
-                    user_id=user_id, app_ids=[existing.id]
+                    user_id=user_id, apps=[existing]
                 )
                 return _to_application_out(existing, counts.get(existing.id, 0))
             company_name = company_name or job.company or "Company unlisted"
@@ -575,7 +582,7 @@ class ApplicationTrackerService:
 
         await self._session.flush()
         counts = await self._repo.count_documents_for_applications(
-            user_id=user_id, app_ids=[app.id]
+            user_id=user_id, apps=[app]
         )
         return _to_application_out(app, counts.get(app.id, 0))
 
@@ -614,7 +621,7 @@ class ApplicationTrackerService:
         await self._session.flush()
 
         counts = await self._repo.count_documents_for_applications(
-            user_id=user_id, app_ids=[app.id]
+            user_id=user_id, apps=[app]
         )
         return _to_application_out(app, counts.get(app.id, 0))
 
