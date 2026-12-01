@@ -181,3 +181,23 @@ class CopilotDraftAI(BaseModel):
     used_evidence_facts: list[str] = Field(default_factory=list)
     missing_jd_requirements: list[str] = Field(default_factory=list)
     truth_warnings: list[str] = Field(default_factory=list)
+
+
+class PortfolioSuggestionItemAI(BaseModel):
+    """Recruiter-friendly project proposal for a single inspected repository."""
+
+    repo_full_name: str
+    recruiter_summary: str
+    resume_bullets: list[str] = Field(default_factory=list)
+
+
+class PortfolioReviewAI(BaseModel):
+    """Gemini qualitative portfolio review schema grounded strictly in inspected repo files."""
+
+    review_summary: str = Field(min_length=20, max_length=2500)
+    missing_evidence: list[str] = Field(default_factory=list)
+    readme_improvements: list[str] = Field(default_factory=list)
+    testing_improvements: list[str] = Field(default_factory=list)
+    deployment_improvements: list[str] = Field(default_factory=list)
+    portfolio_organization: list[str] = Field(default_factory=list)
+    project_suggestions: list[PortfolioSuggestionItemAI] = Field(default_factory=list)

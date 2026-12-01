@@ -99,3 +99,55 @@ class GitHubConnectionDetailOut(GitHubConnectionSummaryOut):
         "Public repository evidence reflects inspected files only; stars and follower counts "
         "are not treated as proof of engineering mastery."
     )
+
+
+class PortfolioReportGenerateRequest(BaseModel):
+    """Input to generate an explainable GitHub Portfolio Readiness report."""
+
+    target_role: str = Field(default="Software Engineer", min_length=2, max_length=160)
+    profile_id: uuid.UUID | None = None
+    use_ai: bool = True
+
+
+class PortfolioReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    connection_id: uuid.UUID
+    profile_id: uuid.UUID | None
+    target_role: str
+    readiness_score: int
+    category_scores_json: dict[str, int]
+    strongest_projects_json: list[dict[str, Any]]
+    missing_evidence_json: list[str]
+    recommendations_json: dict[str, Any]
+    resume_project_suggestions_json: list[dict[str, Any]]
+    evidence_breakdown_json: dict[str, list[str]]
+    ai_review_summary: str
+    generation_mode: str
+    score_disclaimer: str
+    created_at: datetime
+
+
+class ApprovedPortfolioProjectInput(BaseModel):
+    repo_full_name: str
+    project_name: str = Field(min_length=1, max_length=160)
+    url: str = Field(default="", max_length=500)
+    tech_stack: list[str] = Field(default_factory=list)
+    bullets_md: str = Field(default="", max_length=2500)
+
+
+class PortfolioImportRequest(BaseModel):
+    """User-approved repository evidence selected to add into Master Career Profile."""
+
+    profile_id: uuid.UUID
+    approved_projects: list[ApprovedPortfolioProjectInput] = Field(default_factory=list)
+    approved_skills: list[str] = Field(default_factory=list)
+
+
+class PortfolioImportResultOut(BaseModel):
+    profile_id: uuid.UUID
+    added_projects: int
+    added_skills: int
+    skipped_duplicates: int
+    message: str

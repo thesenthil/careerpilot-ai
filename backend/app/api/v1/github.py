@@ -5,11 +5,12 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.github.client import GitHubClient
+from app.ai.gateway import AIGateway
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
 from app.core.security import get_current_user
@@ -20,6 +21,10 @@ from app.modules.github.schemas import (
     GitHubConnectionSummaryOut,
     GitHubRepoSelectionUpdateRequest,
     GitHubRepositoryOut,
+    PortfolioImportRequest,
+    PortfolioImportResultOut,
+    PortfolioReportGenerateRequest,
+    PortfolioReportOut,
 )
 from app.modules.github.service import GitHubService
 
@@ -29,6 +34,11 @@ router = APIRouter(prefix="/github", tags=["github"])
 def get_github_client(settings: Annotated[Settings, Depends(get_settings)]) -> GitHubClient:
     """Dependency-injectable GitHub REST client (overridden in offline tests)."""
     return GitHubClient(settings)
+
+
+def get_ai_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> AIGateway:
+    """Dependency-injectable AIGateway (overridden in offline tests)."""
+    return AIGateway(settings)
 
 
 class RefreshConnectionRequest(BaseModel):
@@ -112,4 +122,65 @@ async def delete_github_connection(
 ) -> None:
     await GitHubService(session, settings).delete_connection(
         user_id=current_user.id, connection_id=connection_id
+    )
+
+
+@router.post(
+    "/connections/{connection_id}/portfolio-report",
+    response_model=PortfolioReportOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def generate_portfolio_report(
+    connection_id: uuid.UUID,
+    payload: PortfolioReportGenerateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
+) -> PortfolioReportOut:
+    report = await GitHubService(session, settings).generate_portfolio_report(
+        user_id=current_user.id,
+        connection_id=connection_id,
+        payload=payload,
+        gateway=gateway,
+    )
+    return PortfolioReportOut.model_validate(report)
+
+
+@router.get("/reports", response_model=list[PortfolioReportOut])
+async def list_portfolio_reports(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    connection_id: Annotated[uuid.UUID | None, Query()] = None,
+) -> list[PortfolioReportOut]:
+    rows = await GitHubService(session, settings).list_reports(
+        user_id=current_user.id, connection_id=connection_id
+    )
+    return [PortfolioReportOut.model_validate(r) for r in rows]
+
+
+@router.get("/reports/{report_id}", response_model=PortfolioReportOut)
+async def get_portfolio_report(
+    report_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> PortfolioReportOut:
+    report = await GitHubService(session, settings).get_report(
+        user_id=current_user.id, report_id=report_id
+    )
+    return PortfolioReportOut.model_validate(report)
+
+
+@router.post("/reports/{report_id}/import-to-profile", response_model=PortfolioImportResultOut)
+async def import_approved_portfolio_evidence(
+    report_id: uuid.UUID,
+    payload: PortfolioImportRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> PortfolioImportResultOut:
+    return await GitHubService(session, settings).import_approved_to_profile(
+        user_id=current_user.id, report_id=report_id, payload=payload
     )

@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-02  
-> **Current Phase:** Phase 4B — Portfolio Analysis & Skill Evidence Mapping (In Progress on `feature/phase-4-skill-gap-learning-roadmap` · 4A Complete)  
-> **Status:** 🟢 Phase 3 Complete (`7a0aea3`) · 🟢 4A Complete (`0009_phase4a_github`, GitHub REST Adapter & Bounded Repo Inspector verified) · Implementing **4B AI Portfolio Reviewer**
+> **Current Phase:** Phase 4C — Hybrid AI Skill Gap Analyzer (In Progress on `feature/phase-4-skill-gap-learning-roadmap` · 4A–4B Complete)  
+> **Status:** 🟢 Phase 3 Complete (`7a0aea3`) · 🟢 4A–4B Complete (`0009_phase4a_github`, AI Portfolio Reviewer & Approved Import verified) · Building **4C Hybrid Skill Gap Analyzer**
 
 ---
 
@@ -20,7 +20,7 @@
 | **Phase 2F** | Hybrid ATS Resume Analyzer | 🟢 **Complete** | Migration `0005` on PostgreSQL, deterministic 10-category scoring + evidence citations + optional consent-gated Gemini review + safe apply & before/after compare (`16/16` backend tests pass) | `modules/ats/`, `/ats` workspace |
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
 | **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟢 **Complete** | **3A–3G Verified:** `0008_phase3e_copilot`, live discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` HNSW + `all-MiniLM-L6-v2`, Gemini JD Decoder & Copilot (6 formats + Truth Guard + PDF/DOCX), Kanban/Table Tracker + CSV safety, `31/31` backend pytest, `7/7` frontend vitest, `22/22` Next.js build routes, live browser E2E passed | `jobs/`, `applications/`, `copilot-studio.tsx` |
-| **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟡 **In Progress** | **4A Complete** (`0009_phase4a_github`, SSRF-safe GitHub REST adapter, bounded repo inspector, secret scrubbing, stack/CI/Docker/test/security extractor verified `ruff`/`mypy`/`pytest`); building **4B AI Portfolio Reviewer** | `adapters/github/`, `modules/github/` |
+| **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟡 **In Progress** | **4A–4B Complete** (`0009_phase4a_github`, GitHub repo analyzer + AI Portfolio Reviewer + 4-tier evidence + explicit approval import verified); building **4C Skill Gap Analyzer** | `modules/github/`, `portfolio_reviewer.py` |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |
 | **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |
 | **Phase 7** | Career Twin, Assistant, Dashboard & Gamification | ⚪ Pending | Twin simulation math, Assistant RAG tools, Recharts & XP tests | Modules 9, 10 + Career Twin, Assistant |
