@@ -201,3 +201,17 @@ class PortfolioReviewAI(BaseModel):
     deployment_improvements: list[str] = Field(default_factory=list)
     portfolio_organization: list[str] = Field(default_factory=list)
     project_suggestions: list[PortfolioSuggestionItemAI] = Field(default_factory=list)
+
+
+class SkillGapPriorityNoteAI(BaseModel):
+    skill_name: str
+    recommendation: str
+    transferable_context: str = ""
+
+
+class SkillGapInsightsAI(BaseModel):
+    """Gemini qualitative synthesis augmenting deterministic hybrid skill gap scores."""
+
+    executive_summary: str = Field(min_length=20, max_length=2000)
+    priority_guidance: list[SkillGapPriorityNoteAI] = Field(default_factory=list)
+    next_actions: list[str] = Field(default_factory=list)
