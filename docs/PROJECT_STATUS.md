@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-01  
-> **Current Phase:** Phase 1 — Project Foundation **Complete & Verified**  
-> **Status:** 🟢 Phase 1 Passed All Checks (`phase-1-foundation-complete` Git Checkpoint Ready) — Awaiting Approval to Begin Phase 2A
+> **Current Phase:** Phase 2B — Resume Upload & Parsing (In Progress on `feature/phase-2-resume-ats`)  
+> **Status:** 🟢 Phase 2A Complete (`phase-2a-master-profile-complete`) · Implementing Phase 2B
 
 ---
 
@@ -11,8 +11,14 @@
 | Phase | Milestone | Status | Verification Gate | Target Artifacts / Modules |
 |---|---|---|---|---|
 | **Phase 0** | Requirements, Reference Audit, Architecture & Docs | 🟢 **Complete** | All 17 deliverables written in `/docs`, `README.md`, `AGENTS.md` | `README.md`, `AGENTS.md`, `docs/*.md` |
-| **Phase 1** | Foundation Monorepo, Auth, DB Migrations, Theme & Shell | 🟢 **Complete** | `ruff`, `mypy`, `pytest` (3/3), `tsc`, `eslint`, `vitest` (3/3), `next build` (19/19), Docker Postgres+Redis, Alembic up/down, live Postgres API & browser E2E passed | `backend/`, `frontend/`, `docker-compose.yml` |
-| **Phase 2** | Profile, AI Resume Builder & ATS Resume Analyzer | ⚪ Next (Planned) | Phase 2A–2G: Master profile extensions, PDF/DOCX parse & export, Gemini `AIGateway`, 4 ATS templates, Hybrid ATS engine | Modules 1, 2 |
+| **Phase 1** | Foundation Monorepo, Auth, DB Migrations, Theme & Shell | 🟢 **Complete** | `2f9855c` (`phase-1-foundation-complete`) verified end-to-end | `backend/`, `frontend/`, `docker-compose.yml` |
+| **Phase 2A** | Master Profile Extensions & DB Migrations | 🟢 **Complete** | Migration `0002_phase2a_profile_ext` up/down, `ruff`, `mypy`, `pytest`, `tsc`, `eslint`, `vitest` pass | `profile/` extensions, `/profile` UI, logout & toast fixes |
+| **Phase 2B** | Resume Upload & Deterministic Parsing | 🟡 **In Progress** | `PyMuPDF` + `python-docx` parsing, security validation, upload UI | `adapters/documents/`, `resume_uploads` |
+| **Phase 2C** | Gemini AI Gateway | ⚪ Pending | Official Gemini model check, Pydantic JSON, rate limits, offline mocks | `ai/gateway.py` |
+| **Phase 2D** | AI Resume Builder & 4 ATS Templates | ⚪ Pending | Split editor, 4 templates, autosave, undo/redo, versions, truth-guarded AI | `/resumes` workspace |
+| **Phase 2E** | PDF & DOCX Document Export | ⚪ Pending | Selectable-text PDF + DOCX single-source export & parity verification | Export service |
+| **Phase 2F** | Hybrid ATS Resume Analyzer | ⚪ Pending | Deterministic + evidence AI scoring, diffs, score history, comparison | `/ats` workspace |
+| **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | ⚪ Pending | Full workflow + live Postgres + browser screenshots + docs | Release readiness |
 | **Phase 3** | JD Decoder, Job Matching & AI Application Copilot | ⚪ Pending | JD parser schema tests, matcher scoring, Kanban tracker | Module 3 + JD Decoder, Application Copilot |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | ⚪ Pending | GitHub API mock tests, gap graph, RAG roadmap tests | Modules 6, 7 + GitHub Analyzer |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |

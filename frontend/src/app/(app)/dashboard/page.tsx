@@ -151,11 +151,14 @@ export default function DashboardPage() {
               ? profile.skills.length +
                 profile.experiences.length +
                 profile.projects.length +
-                profile.educations.length
+                profile.educations.length +
+                profile.certifications.length +
+                profile.achievements.length +
+                profile.languages.length
               : 0}
           </p>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Skills, experiences, projects &amp; education entries
+            Skills, experience, projects, certs, achievements &amp; languages
           </p>
         </Card>
       </div>

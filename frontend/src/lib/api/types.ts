@@ -10,10 +10,27 @@ export type ThemeType = "dark" | "light";
 export type ExperienceLevel =
   | "student"
   | "intern"
+  | "fresher"
   | "entry"
   | "mid"
   | "senior"
   | "lead";
+
+export type SkillType = "technical" | "soft";
+
+export type ExperienceEntryType =
+  | "full_time"
+  | "internship"
+  | "part_time"
+  | "contract"
+  | "volunteering";
+
+export type LanguageProficiency =
+  | "Native"
+  | "Fluent"
+  | "Professional"
+  | "Conversational"
+  | "Basic";
 
 export interface User {
   id: string;
@@ -49,17 +66,30 @@ export interface HealthStatus {
 }
 
 export interface ContactInfo {
+  full_name: string;
   email: string;
   phone: string;
   location: string;
   linkedin_url: string;
   github_url: string;
   portfolio_url: string;
+  website_url: string;
+}
+
+export interface CareerPreferences {
+  desired_locations: string[];
+  work_modes: Array<"onsite" | "hybrid" | "remote">;
+  employment_types: Array<"full_time" | "internship" | "contract" | "part_time">;
+  target_salary_currency: string;
+  target_salary_min: number | null;
+  availability: string;
+  relocation_open: boolean;
 }
 
 export interface Skill {
   id: string;
   name: string;
+  skill_type: SkillType;
   category: string;
   proficiency: number;
   evidence_source: string;
@@ -71,6 +101,8 @@ export interface Experience {
   role: string;
   company: string;
   location: string;
+  entry_type: ExperienceEntryType;
+  is_internship: boolean;
   is_volunteering: boolean;
   start_date: string | null;
   end_date: string | null;
@@ -109,6 +141,22 @@ export interface Certification {
   verify_url: string;
 }
 
+export interface Achievement {
+  id: string;
+  title: string;
+  issuer_or_context: string;
+  date_label: string;
+  description_md: string;
+  url: string;
+  sort_order: number;
+}
+
+export interface ProfileLanguage {
+  id: string;
+  name: string;
+  proficiency: LanguageProficiency;
+}
+
 export interface ProfileSummary {
   id: string;
   name: string;
@@ -127,6 +175,7 @@ export interface ProfileDetail {
   headline: string;
   summary: string;
   contact_json: ContactInfo;
+  career_preferences_json: CareerPreferences;
   target_roles: string[];
   experience_level: string;
   skills: Skill[];
@@ -134,6 +183,8 @@ export interface ProfileDetail {
   projects: Project[];
   educations: Education[];
   certifications: Certification[];
+  achievements: Achievement[];
+  languages: ProfileLanguage[];
   created_at: string;
   updated_at: string;
 }

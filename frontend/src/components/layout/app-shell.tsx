@@ -93,13 +93,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [health, setHealth] = useState<HealthStatus | null>(null);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (!loading && !user && !loggingOut) {
       router.replace("/login");
     }
-  }, [loading, user, router]);
+  }, [loading, user, loggingOut, router]);
 
   useEffect(() => {
     let active = true;
@@ -203,14 +204,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Button
           variant="ghost"
           size="sm"
+          disabled={loggingOut}
           className="w-full justify-start text-zinc-500 hover:text-rose-500"
           onClick={async () => {
-            await logout();
-            router.replace("/login");
+            setLoggingOut(true);
+            try {
+              await logout();
+              router.replace("/login");
+            } finally {
+              setLoggingOut(false);
+            }
           }}
         >
           <LogOut className="h-4 w-4" />
-          {(!collapsed || isMobile) && <span>Sign out</span>}
+          {(!collapsed || isMobile) && <span>{loggingOut ? "Signing out..." : "Sign out"}</span>}
         </Button>
       </div>
     </div>

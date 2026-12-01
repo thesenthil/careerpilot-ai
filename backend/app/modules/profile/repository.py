@@ -1,15 +1,19 @@
 """User-scoped repository for profiles and nested evidence entities (zero IDOR)."""
 
 import uuid
+from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.modules.profile.models import (
+    Achievement,
+    Certification,
     Education,
     Experience,
     Profile,
+    ProfileLanguage,
     ProfileSkill,
     Project,
 )
@@ -42,6 +46,8 @@ class ProfileRepository:
                 selectinload(Profile.projects),
                 selectinload(Profile.educations),
                 selectinload(Profile.certifications),
+                selectinload(Profile.achievements),
+                selectinload(Profile.languages),
             )
         )
         return await self._session.scalar(stmt)
@@ -54,7 +60,8 @@ class ProfileRepository:
         is_default: bool,
         headline: str,
         summary: str,
-        contact_json: dict[str, str],
+        contact_json: dict[str, Any],
+        career_preferences_json: dict[str, Any] | None = None,
         target_roles: list[str],
         experience_level: str,
     ) -> Profile:
@@ -69,6 +76,7 @@ class ProfileRepository:
             headline=headline.strip(),
             summary=summary.strip(),
             contact_json=contact_json,
+            career_preferences_json=career_preferences_json or {},
             target_roles=target_roles,
             experience_level=experience_level,
         )
@@ -92,6 +100,7 @@ class ProfileRepository:
         *,
         profile_id: uuid.UUID,
         name: str,
+        skill_type: str,
         category: str,
         proficiency: int,
     ) -> ProfileSkill:
@@ -99,6 +108,7 @@ class ProfileRepository:
         skill = ProfileSkill(
             profile_id=profile_id,
             name=name.strip(),
+            skill_type=skill_type,
             category=category.strip(),
             proficiency=proficiency,
             evidence_source="manual",
@@ -191,6 +201,78 @@ class ProfileRepository:
             .where(
                 Education.id == education_id,
                 Education.profile_id == profile_id,
+                Profile.user_id == user_id,
+            )
+        )
+        return await self._session.scalar(stmt)
+
+    async def add_certification(
+        self, *, profile_id: uuid.UUID, payload: dict[str, object]
+    ) -> Certification:
+        """Add a certification entry to an ownership-verified profile."""
+        cert = Certification(profile_id=profile_id, **payload)
+        self._session.add(cert)
+        await self._session.flush()
+        return cert
+
+    async def get_certification_for_user(
+        self, *, user_id: uuid.UUID, profile_id: uuid.UUID, certification_id: uuid.UUID
+    ) -> Certification | None:
+        """Fetch a certification entry only if its parent profile belongs to user_id."""
+        stmt = (
+            select(Certification)
+            .join(Profile, Certification.profile_id == Profile.id)
+            .where(
+                Certification.id == certification_id,
+                Certification.profile_id == profile_id,
+                Profile.user_id == user_id,
+            )
+        )
+        return await self._session.scalar(stmt)
+
+    async def add_achievement(
+        self, *, profile_id: uuid.UUID, payload: dict[str, object]
+    ) -> Achievement:
+        """Add an achievement entry to an ownership-verified profile."""
+        item = Achievement(profile_id=profile_id, **payload)
+        self._session.add(item)
+        await self._session.flush()
+        return item
+
+    async def get_achievement_for_user(
+        self, *, user_id: uuid.UUID, profile_id: uuid.UUID, achievement_id: uuid.UUID
+    ) -> Achievement | None:
+        """Fetch an achievement entry only if its parent profile belongs to user_id."""
+        stmt = (
+            select(Achievement)
+            .join(Profile, Achievement.profile_id == Profile.id)
+            .where(
+                Achievement.id == achievement_id,
+                Achievement.profile_id == profile_id,
+                Profile.user_id == user_id,
+            )
+        )
+        return await self._session.scalar(stmt)
+
+    async def add_language(
+        self, *, profile_id: uuid.UUID, name: str, proficiency: str
+    ) -> ProfileLanguage:
+        """Add a language entry to an ownership-verified profile."""
+        lang = ProfileLanguage(profile_id=profile_id, name=name.strip(), proficiency=proficiency)
+        self._session.add(lang)
+        await self._session.flush()
+        return lang
+
+    async def get_language_for_user(
+        self, *, user_id: uuid.UUID, profile_id: uuid.UUID, language_id: uuid.UUID
+    ) -> ProfileLanguage | None:
+        """Fetch a language entry only if its parent profile belongs to user_id."""
+        stmt = (
+            select(ProfileLanguage)
+            .join(Profile, ProfileLanguage.profile_id == Profile.id)
+            .where(
+                ProfileLanguage.id == language_id,
+                ProfileLanguage.profile_id == profile_id,
                 Profile.user_id == user_id,
             )
         )

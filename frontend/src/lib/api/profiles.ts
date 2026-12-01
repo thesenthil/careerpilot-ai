@@ -1,13 +1,20 @@
 import { apiRequest } from "./client";
 import type {
+  Achievement,
+  CareerPreferences,
+  Certification,
   ContactInfo,
   Education,
   Experience,
+  ExperienceEntryType,
   ExperienceLevel,
+  LanguageProficiency,
   ProfileDetail,
+  ProfileLanguage,
   ProfileSummary,
   Project,
   Skill,
+  SkillType,
 } from "./types";
 
 export const profilesApi = {
@@ -39,6 +46,7 @@ export const profilesApi = {
       headline?: string;
       summary?: string;
       contact_json?: ContactInfo;
+      career_preferences_json?: CareerPreferences;
       target_roles?: string[];
       experience_level?: ExperienceLevel;
       is_default?: boolean;
@@ -50,9 +58,20 @@ export const profilesApi = {
     });
   },
 
+  async remove(profileId: string): Promise<void> {
+    return apiRequest<void>(`/api/v1/profiles/${profileId}`, {
+      method: "DELETE",
+    });
+  },
+
   async addSkill(
     profileId: string,
-    payload: { name: string; category?: string; proficiency?: number }
+    payload: {
+      name: string;
+      skill_type?: SkillType;
+      category?: string;
+      proficiency?: number;
+    }
   ): Promise<Skill> {
     return apiRequest<Skill>(`/api/v1/profiles/${profileId}/skills`, {
       method: "POST",
@@ -72,6 +91,10 @@ export const profilesApi = {
       role: string;
       company: string;
       location?: string;
+      entry_type?: ExperienceEntryType;
+      is_internship?: boolean;
+      start_date?: string | null;
+      end_date?: string | null;
       is_current?: boolean;
       bullets_md?: string;
     }
@@ -117,6 +140,7 @@ export const profilesApi = {
       institution: string;
       degree: string;
       field_of_study?: string;
+      start_year?: number | null;
       end_year?: number | null;
       gpa?: string;
     }
@@ -130,6 +154,77 @@ export const profilesApi = {
   async deleteEducation(profileId: string, educationId: string): Promise<void> {
     return apiRequest<void>(
       `/api/v1/profiles/${profileId}/educations/${educationId}`,
+      { method: "DELETE" }
+    );
+  },
+
+  async addCertification(
+    profileId: string,
+    payload: {
+      name: string;
+      issuer: string;
+      credential_id?: string;
+      verify_url?: string;
+    }
+  ): Promise<Certification> {
+    return apiRequest<Certification>(
+      `/api/v1/profiles/${profileId}/certifications`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async deleteCertification(profileId: string, certificationId: string): Promise<void> {
+    return apiRequest<void>(
+      `/api/v1/profiles/${profileId}/certifications/${certificationId}`,
+      { method: "DELETE" }
+    );
+  },
+
+  async addAchievement(
+    profileId: string,
+    payload: {
+      title: string;
+      issuer_or_context?: string;
+      date_label?: string;
+      description_md?: string;
+      url?: string;
+    }
+  ): Promise<Achievement> {
+    return apiRequest<Achievement>(
+      `/api/v1/profiles/${profileId}/achievements`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async deleteAchievement(profileId: string, achievementId: string): Promise<void> {
+    return apiRequest<void>(
+      `/api/v1/profiles/${profileId}/achievements/${achievementId}`,
+      { method: "DELETE" }
+    );
+  },
+
+  async addLanguage(
+    profileId: string,
+    payload: { name: string; proficiency: LanguageProficiency }
+  ): Promise<ProfileLanguage> {
+    return apiRequest<ProfileLanguage>(
+      `/api/v1/profiles/${profileId}/languages`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async deleteLanguage(profileId: string, languageId: string): Promise<void> {
+    return apiRequest<void>(
+      `/api/v1/profiles/${profileId}/languages/${languageId}`,
       { method: "DELETE" }
     );
   },

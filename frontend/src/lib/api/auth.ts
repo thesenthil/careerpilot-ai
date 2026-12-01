@@ -41,7 +41,11 @@ export const authApi = {
 
   async logout(): Promise<void> {
     try {
-      await apiRequest<void>("/api/v1/auth/logout", { method: "POST" });
+      await apiRequest<void>("/api/v1/auth/logout", {
+        method: "POST",
+        keepalive: true,
+        retryOn401: false,
+      });
     } finally {
       setStoredAccessToken(null);
     }
