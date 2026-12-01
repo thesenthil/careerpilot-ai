@@ -102,7 +102,12 @@ class GeminiProvider:
                 "GEMINI_API_KEY is not configured. Configure it in backend/.env "
                 "or switch AI_PROVIDER=local for Ollama."
             )
-        self._client = genai.Client(api_key=settings.gemini_api_key.strip())
+        self._client = genai.Client(
+            api_key=settings.gemini_api_key.strip(),
+            http_options=genai_types.HttpOptions(
+                retry_options=genai_types.HttpRetryOptions(attempts=1)
+            ),
+        )
 
     def _resolve_model(self, tier: AITier) -> str:
         if tier == "fast":
@@ -174,6 +179,10 @@ class GeminiProvider:
             if code in (500, 502, 503, 504):
                 raise ProviderTransientError(f"Gemini upstream temporary error ({code}).") from exc
             raise ServiceUnavailableError(f"Gemini API rejected request: {msg[:180]}") from exc
+        except ValueError as exc:
+            raise ServiceUnavailableError(
+                f"Gemini request schema invalid: {redact_secrets(str(exc))[:180]}"
+            ) from exc
         except Exception as exc:
             raise ProviderTransientError(f"Gemini transport failure: {type(exc).__name__}") from exc
 
@@ -334,6 +343,54 @@ class AIGateway:
                 "Enable 'ai_processing' consent to send resume data to AI services."
             )
 
+    async def _finalize_result[T: BaseModel](
+        self,
+        *,
+        session: AsyncSession,
+        user_id: uuid.UUID,
+        action: str,
+        raw: ProviderRawResponse,
+        parsed: T,
+        started: float,
+        fallback_from_tier: str | None = None,
+    ) -> AIGenerationResult[T]:
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
+        usage = AIUsageMetrics(
+            provider=raw.provider,
+            model=raw.model,
+            prompt_tokens=raw.prompt_tokens,
+            completion_tokens=raw.completion_tokens,
+            total_tokens=raw.total_tokens,
+            latency_ms=latency_ms,
+        )
+        meta: dict[str, object] = {
+            "provider": usage.provider,
+            "model": usage.model,
+            "prompt_tokens": usage.prompt_tokens,
+            "completion_tokens": usage.completion_tokens,
+            "total_tokens": usage.total_tokens,
+            "latency_ms": usage.latency_ms,
+        }
+        if fallback_from_tier:
+            meta["fallback_from_tier"] = fallback_from_tier
+        await AuthRepository(session).record_audit(
+            user_id=user_id,
+            trace_id=get_trace_id(),
+            action=f"ai.{action}",
+            resource_type="ai_gateway",
+            metadata_json=meta,
+        )
+        _logger.info(
+            "ai.call.completed",
+            action=action,
+            provider=usage.provider,
+            model=usage.model,
+            fallback_from_tier=fallback_from_tier,
+            total_tokens=usage.total_tokens,
+            latency_ms=usage.latency_ms,
+        )
+        return AIGenerationResult(data=parsed, usage=usage)
+
     async def generate_structured[T: BaseModel](
         self,
         *,
@@ -352,7 +409,10 @@ class AIGateway:
 
         await self._rate_limiter.check_and_consume(user_id)
 
-        attempts = max(1, self._settings.ai_max_retries + 1)
+        distinct_fast = self._settings.gemini_model_reasoning != self._settings.gemini_model_fast
+        attempts = 1 if (tier == "reasoning" and distinct_fast) else max(
+            1, self._settings.ai_max_retries + 1
+        )
         last_error: Exception | None = None
         started = time.perf_counter()
 
@@ -365,48 +425,45 @@ class AIGateway:
                     tier=tier,
                     timeout_seconds=self._settings.ai_timeout_seconds,
                 )
-                cleaned = strip_json_fences(raw.text)
-                parsed = response_schema.model_validate_json(cleaned)
-                latency_ms = round((time.perf_counter() - started) * 1000, 2)
-
-                usage = AIUsageMetrics(
-                    provider=raw.provider,
-                    model=raw.model,
-                    prompt_tokens=raw.prompt_tokens,
-                    completion_tokens=raw.completion_tokens,
-                    total_tokens=raw.total_tokens,
-                    latency_ms=latency_ms,
-                )
-                await AuthRepository(session).record_audit(
+                parsed = response_schema.model_validate_json(strip_json_fences(raw.text))
+                return await self._finalize_result(
+                    session=session,
                     user_id=user_id,
-                    trace_id=get_trace_id(),
-                    action=f"ai.{action}",
-                    resource_type="ai_gateway",
-                    metadata_json={
-                        "provider": usage.provider,
-                        "model": usage.model,
-                        "prompt_tokens": usage.prompt_tokens,
-                        "completion_tokens": usage.completion_tokens,
-                        "total_tokens": usage.total_tokens,
-                        "latency_ms": usage.latency_ms,
-                    },
-                )
-                _logger.info(
-                    "ai.call.completed",
                     action=action,
-                    provider=usage.provider,
-                    model=usage.model,
-                    total_tokens=usage.total_tokens,
-                    latency_ms=usage.latency_ms,
+                    raw=raw,
+                    parsed=parsed,
+                    started=started,
                 )
-                return AIGenerationResult(data=parsed, usage=usage)
-
             except ProviderQuotaError as exc:
                 raise RateLimitError(str(exc)) from exc
             except (ValidationError, ValueError, ProviderTransientError) as exc:
                 last_error = exc
                 if attempt + 1 < attempts:
-                    await asyncio.sleep(0.25 * (attempt + 1))
+                    await asyncio.sleep(0.3 * (attempt + 1))
+
+        if tier == "reasoning" and isinstance(last_error, ProviderTransientError):
+            try:
+                fallback_raw = await provider.generate_json(
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    schema=response_schema,
+                    tier="fast",
+                    timeout_seconds=self._settings.ai_timeout_seconds,
+                )
+                parsed = response_schema.model_validate_json(strip_json_fences(fallback_raw.text))
+                return await self._finalize_result(
+                    session=session,
+                    user_id=user_id,
+                    action=action,
+                    raw=fallback_raw,
+                    parsed=parsed,
+                    started=started,
+                    fallback_from_tier="reasoning",
+                )
+            except ProviderQuotaError as exc:
+                raise RateLimitError(str(exc)) from exc
+            except (ValidationError, ValueError, ProviderTransientError) as fallback_exc:
+                last_error = fallback_exc
 
         raise ServiceUnavailableError(
             f"AI request failed after {attempts} attempts: {type(last_error).__name__}."

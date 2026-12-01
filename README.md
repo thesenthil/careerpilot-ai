@@ -61,7 +61,7 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
 
 ## Documentation Index
 
-> **Current Phase:** Phase 2 — AI Resume Builder, Single-Source Export & Hybrid ATS Analyzer Complete (`feature/phase-2-resume-ats`). Live Gemini API verification remains pending a user-supplied `GEMINI_API_KEY` in `backend/.env` (free-tier defaults: `gemini-3.5-flash-lite` and `gemini-3.8-flash`).
+> **Current Phase:** Phase 2 Complete & Live Gemini AI Verified (`phase-2-live-ai-verified` on `feature/phase-2-resume-ats`). Free-tier active models verified: `gemini-3.5-flash-lite` & `gemini-3.8-flash` (with automatic fast-model failover on `503` load spikes). Ready for Phase 3 review & approval.
 
 ### Quickstart (Local Development)
 

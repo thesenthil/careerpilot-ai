@@ -25,6 +25,7 @@ if str(_BACKEND_DIR) not in sys.path:
 
 from app.ai.gateway import AIGateway, GeminiProvider  # noqa: E402
 from app.ai.rate_limiter import AIRateLimiter  # noqa: E402
+from app.ai.schemas import ResumeSummarySuggestionAI  # noqa: E402
 from app.core.config import Settings, get_settings  # noqa: E402
 from app.core.db import Base, create_engine_and_sessionmaker  # noqa: E402
 from app.core.exceptions import ForbiddenError, ServiceUnavailableError  # noqa: E402
@@ -124,7 +125,7 @@ async def run_verification(*, require_key: bool) -> int:
                 action="consent_probe",
                 system_prompt="Return JSON",
                 user_prompt="ping",
-                response_schema=ParsedResumeDraft,
+                response_schema=ResumeSummarySuggestionAI,
                 tier="fast",
             )
             raise AssertionError("Consent guard failed to block external AI call.")
@@ -140,7 +141,7 @@ async def run_verification(*, require_key: bool) -> int:
             original_filename="synthetic_casey.pdf",
             file_extension=".pdf",
             file_size_bytes=len(SYNTHETIC_RESUME_TEXT),
-            sha256_hex="0" * 64,
+            sha256_hash="0" * 64,
             storage_rel_path="synthetic/synthetic_casey.pdf",
             page_count=1,
             extracted_text=SYNTHETIC_RESUME_TEXT,
@@ -289,7 +290,7 @@ async def run_verification(*, require_key: bool) -> int:
                 action="invalid_model_probe",
                 system_prompt="ping",
                 user_prompt="ping",
-                response_schema=ParsedResumeDraft,
+                response_schema=ResumeSummarySuggestionAI,
                 tier="fast",
             )
             raise AssertionError("Expected ServiceUnavailableError on invalid model ID.")

@@ -83,3 +83,72 @@ class ATSAnalysisAI(BaseModel):
     weak_bullets_feedback: list[str] = Field(default_factory=list)
     prioritized_actions: list[ATSImprovementActionAI] = Field(default_factory=list)
     semantic_relevance_score: int = Field(ge=0, le=100)
+
+
+class ParsedContactAI(BaseModel):
+    full_name: str = ""
+    email: str = ""
+    phone: str = ""
+    location: str = ""
+    linkedin_url: str = ""
+    github_url: str = ""
+    portfolio_url: str = ""
+
+
+class ParsedSkillAI(BaseModel):
+    name: str
+    skill_type: str = "technical"
+    category: str = "Imported"
+
+
+class ParsedExperienceAI(BaseModel):
+    role: str = ""
+    company: str = ""
+    entry_type: str = "full_time"
+    is_internship: bool = False
+    bullets_md: str = ""
+
+
+class ParsedProjectAI(BaseModel):
+    name: str = ""
+    url: str = ""
+    tech_stack: list[str] = Field(default_factory=list)
+    bullets_md: str = ""
+
+
+class ParsedEducationAI(BaseModel):
+    institution: str = ""
+    degree: str = ""
+    field_of_study: str = ""
+    end_year: int | None = None
+    gpa: str = ""
+
+
+class ParsedCertificationAI(BaseModel):
+    name: str = ""
+    issuer: str = ""
+
+
+class ParsedAchievementAI(BaseModel):
+    title: str = ""
+    issuer_or_context: str = ""
+    date_label: str = ""
+
+
+class ParsedLanguageAI(BaseModel):
+    name: str = ""
+    proficiency: str = "Professional"
+
+
+class ParsedResumeAI(BaseModel):
+    """Gemini-Developer-API-compatible strict JSON schema (no open dict/additionalProperties)."""
+
+    contact: ParsedContactAI = Field(default_factory=ParsedContactAI)
+    summary: str = ""
+    skills: list[ParsedSkillAI] = Field(default_factory=list)
+    experiences: list[ParsedExperienceAI] = Field(default_factory=list)
+    projects: list[ParsedProjectAI] = Field(default_factory=list)
+    educations: list[ParsedEducationAI] = Field(default_factory=list)
+    certifications: list[ParsedCertificationAI] = Field(default_factory=list)
+    achievements: list[ParsedAchievementAI] = Field(default_factory=list)
+    languages: list[ParsedLanguageAI] = Field(default_factory=list)

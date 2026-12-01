@@ -68,7 +68,7 @@ class _HallucinatingLLM:
     ) -> ProviderRawResponse:
         del system_prompt, user_prompt, tier, timeout_seconds
         name = schema.__name__
-        if name == "ParsedResumeDraft":
+        if name in ("ParsedResumeAI", "ParsedResumeDraft"):
             payload: dict[str, Any] = {
                 "contact": {"email": "casey@example.com"},
                 "summary": "Python developer.",
