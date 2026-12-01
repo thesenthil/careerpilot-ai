@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-01  
-> **Current Phase:** Phase 2D — AI Resume Builder & Templates (In Progress on `feature/phase-2-resume-ats`)  
-> **Status:** 🟢 Phase 2C Complete (`phase-2c-gemini-gateway-complete`) · Implementing Phase 2D
+> **Current Phase:** Phase 2E — PDF & DOCX Document Export (In Progress on `feature/phase-2-resume-ats`)  
+> **Status:** 🟢 Phase 2D Complete (`phase-2d-resume-builder-complete`) · Implementing Phase 2E
 
 ---
 
@@ -15,8 +15,8 @@
 | **Phase 2A** | Master Profile Extensions & DB Migrations | 🟢 **Complete** | `a3a9faa` (`phase-2a-master-profile-complete`) · Migration `0002` + tests | `profile/` extensions, `/profile` UI |
 | **Phase 2B** | Resume Upload & Deterministic Parsing | 🟢 **Complete** | `b7f496e` (`phase-2b-resume-upload-complete`) · Migration `0003` + upload security & IDOR tests | `adapters/documents/`, `modules/resume/`, `/resumes/upload` |
 | **Phase 2C** | Gemini AI Gateway | 🟢 **Complete** | Verified `gemini-3.5-flash-lite` & `gemini-3.8-flash` via official docs; `google-genai`, Pydantic JSON, Redis/memory rate limits, consent checks, `10/10` offline tests *(live key verification pending user `GEMINI_API_KEY`)* | `ai/gateway.py`, `ai/schemas.py`, `ai/rate_limiter.py`, `/api/v1/ai/status` |
-| **Phase 2D** | AI Resume Builder & 4 ATS Templates | 🟡 **In Progress** | Split editor, 4 templates, autosave, undo/redo, versions, truth-guarded AI | `/resumes` workspace |
-| **Phase 2E** | PDF & DOCX Document Export | ⚪ Pending | Selectable-text PDF + DOCX single-source export & parity verification | Export service |
+| **Phase 2D** | AI Resume Builder & 4 ATS Templates | 🟢 **Complete** | Migration `0004` on PostgreSQL, split-screen editor (all sections), 4 templates, autosave, undo/redo, version restore, truth-guarded AI (`12/12` backend tests, frontend lint/typecheck/tests pass) | `modules/resume/`, `/resumes` workspace |
+| **Phase 2E** | PDF & DOCX Document Export | 🟡 **In Progress** | Selectable-text PDF + DOCX single-source export & parity verification | Export service |
 | **Phase 2F** | Hybrid ATS Resume Analyzer | ⚪ Pending | Deterministic + evidence AI scoring, diffs, score history, comparison | `/ats` workspace |
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | ⚪ Pending | Full workflow + live Postgres + browser screenshots + docs | Release readiness |
 | **Phase 3** | JD Decoder, Job Matching & AI Application Copilot | ⚪ Pending | JD parser schema tests, matcher scoring, Kanban tracker | Module 3 + JD Decoder, Application Copilot |
