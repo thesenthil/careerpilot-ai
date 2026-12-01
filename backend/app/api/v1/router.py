@@ -12,6 +12,7 @@ from app.api.v1 import (
     health,
     jobs,
     profiles,
+    resources,
     resumes,
     roadmap,
     skills,
@@ -34,3 +35,5 @@ api_router.include_router(applications.router)
 api_router.include_router(github.router)
 api_router.include_router(skills.router)
 api_router.include_router(roadmap.router)
+api_router.include_router(resources.resources_router)
+api_router.include_router(resources.projects_router)

@@ -228,3 +228,17 @@ class RoadmapRefinementAI(BaseModel):
 
     schedule_advice: str = Field(default="", max_length=600)
     milestones: list[RoadmapMilestoneTitleAI] = Field(default_factory=list)
+
+
+class ProjectRecommendationAI(BaseModel):
+    """Original portfolio project recommendation structured strictly for learning gaps."""
+
+    title: str = Field(min_length=4, max_length=180)
+    problem_statement: str = Field(min_length=20, max_length=1200)
+    learning_objectives: list[str] = Field(default_factory=list)
+    core_features: list[str] = Field(default_factory=list)
+    advanced_features: list[str] = Field(default_factory=list)
+    milestones: list[str] = Field(default_factory=list)
+    testing_requirements: str = ""
+    deployment_suggestion: str = ""
+    interview_questions: list[str] = Field(default_factory=list)
