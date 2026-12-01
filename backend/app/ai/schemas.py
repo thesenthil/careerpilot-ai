@@ -215,3 +215,16 @@ class SkillGapInsightsAI(BaseModel):
     executive_summary: str = Field(min_length=20, max_length=2000)
     priority_guidance: list[SkillGapPriorityNoteAI] = Field(default_factory=list)
     next_actions: list[str] = Field(default_factory=list)
+
+
+class RoadmapMilestoneTitleAI(BaseModel):
+    phase_number: int
+    title: str
+    objective: str
+
+
+class RoadmapRefinementAI(BaseModel):
+    """Gemini refinement of learning objectives without changing schedule/time constraints."""
+
+    schedule_advice: str = Field(default="", max_length=600)
+    milestones: list[RoadmapMilestoneTitleAI] = Field(default_factory=list)

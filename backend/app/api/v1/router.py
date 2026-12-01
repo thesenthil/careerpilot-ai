@@ -13,6 +13,7 @@ from app.api.v1 import (
     jobs,
     profiles,
     resumes,
+    roadmap,
     skills,
     uploads,
     users,
@@ -32,3 +33,4 @@ api_router.include_router(copilot.router)
 api_router.include_router(applications.router)
 api_router.include_router(github.router)
 api_router.include_router(skills.router)
+api_router.include_router(roadmap.router)

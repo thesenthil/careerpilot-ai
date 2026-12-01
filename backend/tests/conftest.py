@@ -10,6 +10,7 @@ import app.modules.github.models  # noqa: F401
 import app.modules.jobs.models  # noqa: F401
 import app.modules.profile.models  # noqa: F401
 import app.modules.resume.models  # noqa: F401
+import app.modules.roadmap.models  # noqa: F401
 import app.modules.skills.models  # noqa: F401
 import pytest
 from app.core.config import Settings, get_settings
