@@ -1,0 +1,46 @@
+# Project Status — CareerPilot AI
+
+> **Last Updated:** 2026-12-01  
+> **Current Phase:** Phase 1 — Project Foundation **Complete & Verified**  
+> **Status:** 🟢 Phase 1 Passed All Checks (`phase-1-foundation-complete` Git Checkpoint Ready) — Awaiting Approval to Begin Phase 2A
+
+---
+
+## 1. Phase Progress Tracker
+
+| Phase | Milestone | Status | Verification Gate | Target Artifacts / Modules |
+|---|---|---|---|---|
+| **Phase 0** | Requirements, Reference Audit, Architecture & Docs | 🟢 **Complete** | All 17 deliverables written in `/docs`, `README.md`, `AGENTS.md` | `README.md`, `AGENTS.md`, `docs/*.md` |
+| **Phase 1** | Foundation Monorepo, Auth, DB Migrations, Theme & Shell | 🟢 **Complete** | `ruff`, `mypy`, `pytest` (3/3), `tsc`, `eslint`, `vitest` (3/3), `next build` (19/19), Docker Postgres+Redis, Alembic up/down, live Postgres API & browser E2E passed | `backend/`, `frontend/`, `docker-compose.yml` |
+| **Phase 2** | Profile, AI Resume Builder & ATS Resume Analyzer | ⚪ Next (Planned) | Phase 2A–2G: Master profile extensions, PDF/DOCX parse & export, Gemini `AIGateway`, 4 ATS templates, Hybrid ATS engine | Modules 1, 2 |
+| **Phase 3** | JD Decoder, Job Matching & AI Application Copilot | ⚪ Pending | JD parser schema tests, matcher scoring, Kanban tracker | Module 3 + JD Decoder, Application Copilot |
+| **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | ⚪ Pending | GitHub API mock tests, gap graph, RAG roadmap tests | Modules 6, 7 + GitHub Analyzer |
+| **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |
+| **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |
+| **Phase 7** | Career Twin, Assistant, Dashboard & Gamification | ⚪ Pending | Twin simulation math, Assistant RAG tools, Recharts & XP tests | Modules 9, 10 + Career Twin, Assistant |
+| **Phase 8** | Security Hardening, E2E Suite, Observability & Deploy | ⚪ Pending | Playwright E2E, axe accessibility, `pip-audit`, deploy configs | Full platform release readiness |
+
+---
+
+## 2. Phase 1 Verification Record
+
+- **Docker & Database:** `careerpilot-postgres` (`pgvector/pgvector:pg16`, `vector 0.8.7` extension enabled) and `careerpilot-redis` (`redis:7-alpine`, `PING -> PONG`) running healthy. Alembic migration `0001_phase1_foundation` applied cleanly (`upgrade -> downgrade -> upgrade`).
+- **Backend (`backend/`):** `ruff check` (0 issues), `mypy --strict` (0 issues in 29 files), `pytest` (3/3 passed), live PostgreSQL API roundtrip (`register`, `profile`, IDOR `404`, `logout`) verified, `GET /api/v1/health` returns `{"status": "ok", "database": "connected"}`.
+- **Frontend (`frontend/`):** `tsc --noEmit` (0 errors), `eslint src` (0 errors), `vitest run` (3/3 passed), `next build` (19/19 static routes built).
+- **Browser E2E (`http://localhost:3000`):** Verified landing page, Dark/Light theme toggle, mobile (`375x812`) & desktop (`1280x800`) responsiveness, registration -> `/dashboard` -> `/profile` update & skill creation -> `/dashboard` live score update (`0% -> 24%`) -> `/resumes` & `/ats` Phase 2 placeholders -> `/settings` privacy consents -> sign out -> invalid password `401` error with `trace_id` -> valid sign in, with zero console errors.
+
+---
+
+## 3. Architectural Decision Log (ADR)
+
+| ID | Date | Decision | Rationale |
+|---|---|---|---|
+| **ADR-001** | 2026-12-01 | **Modular Monolith over Microservices** | Keeps deployment, transactions, and type contracts simple while isolating domain modules cleanly inside `backend/app/modules/`. |
+| **ADR-002** | 2026-12-01 | **FastAPI + Next.js App Router Split** | Combines Python's AI/PDF/NLP ecosystem with Next.js/React/shadcn-style SaaS UX. |
+| **ADR-003** | 2026-12-01 | **PostgreSQL 16 + pgvector + Redis 7** | Single relational + vector database avoids syncing a separate vector DB; Redis handles async jobs, rate limits, and real-time interview session state. |
+| **ADR-004** | 2026-12-01 | **Single `AIGateway` Abstraction (Gemini Default)** | Prevents SDK lock-in; enables two-tier model routing and future OpenAI/Anthropic/Ollama swap without touching domain logic. |
+| **ADR-005** | 2026-12-01 | **Truth-First Evidence Guard (`ClaimCheck`)** | Protects candidate integrity: AI never fabricates skills, employers, metrics, or job openings; gaps are flagged explicitly. |
+| **ADR-006** | 2026-12-01 | **Hybrid Deterministic + LLM ATS Scoring** | Deterministic rules provide instant, zero-cost, reproducible feedback; LLM adds semantic nuance when enabled. |
+| **ADR-007** | 2026-12-01 | **Modular Voice Pipeline First + Live API Adapter** | `VAD -> STT -> Adaptive Engine -> LLM -> TTS` guarantees transcript fidelity, adaptive difficulty injection, and multi-provider portability. |
+| **ADR-008** | 2026-12-01 | **Clean-Room Original Implementation** | Respects `All Rights Reserved` (`ai-interviewer`) and `AGPL-3.0` (`dossier`, `oasis-platform`) licenses; zero external source code copied. |
+| **ADR-009** | 2026-12-01 | **Portable SQLAlchemy Column Types (`JSONType`, `StringListType`)** | Maps to native `JSONB`/`TEXT[]` on PostgreSQL and `JSON` on SQLite so fast offline tests run without weakening PostgreSQL production schema. |

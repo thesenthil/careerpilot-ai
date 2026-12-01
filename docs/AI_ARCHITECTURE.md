@@ -1,0 +1,105 @@
+# AI & Voice Interview Architecture — CareerPilot AI
+
+---
+
+## 1. Unified AI Gateway & Provider Abstraction
+
+All LLM operations pass through a single boundary: `backend/app/ai/gateway.py` (`AIGateway`). Domain services never import vendor SDKs directly.
+
+```mermaid
+flowchart LR
+    Svc["Domain Services\n(ATS, JD Decoder, Interviewer, Assistant)"]
+    GW["AIGateway\n(Schema Enforcement · Retries · Trace Telemetry · Budget Caps)"]
+    TierFast["Fast Tier\n(gemini-2.5-flash / gpt-4o-mini / local 8B)"]
+    TierDeep["Reasoning/Writing Tier\n(gemini-2.5-pro / claude-sonnet / gpt-4o)"]
+    Emb["Embedding Service\n(SentenceTransformers local / text-embedding)"]
+
+    Svc -->|Pydantic ResponseModel + PromptSpec| GW
+    GW --> TierFast
+    GW --> TierDeep
+    Svc --> Emb
+```
+
+### 1.1 Provider Support Matrix
+| Provider | Adapter | Primary Role | Configuration |
+|---|---|---|---|
+| **Google Gemini (Default)** | `google-genai` SDK | Primary structured JSON, chat, interview, and optional Live Voice | `GEMINI_API_KEY`, `GEMINI_MODEL_FAST`, `GEMINI_MODEL_REASONING` |
+| **OpenAI / OpenRouter** | `openai` async client | Optional cloud alternative / fallback | `OPENAI_API_KEY` / `OPENAI_BASE_URL` |
+| **Anthropic** | `anthropic` async client | Optional writing/reasoning alternative | `ANTHROPIC_API_KEY` |
+| **Ollama / Local OpenAI-Compatible** | `openai` async client (`base_url`) | Privacy-first local execution (`http://localhost:11434/v1`) | `LOCAL_LLM_BASE_URL`, `LOCAL_LLM_MODEL` |
+
+### 1.2 Two-Tier Routing & Reliability Rules
+1. **Tier Selection:**
+   - `fast`: Keyword extraction, JD decoding, turn-level engagement/rubric scoring, Socratic coding hints.
+   - `reasoning`: Resume tailoring diffs, `ClaimCheck`, final interview evaluation, Career Assistant planning.
+2. **Stateless Execution:** Every call passes explicit, user-scoped context—never a shared module-level chat object.
+3. **Structured Output Guarantee:**
+   - Every machine-consumed prompt specifies a Pydantic output schema.
+   - `AIGateway` enforces provider JSON-schema mode, validates with Pydantic, and performs up to 1 deterministic JSON-repair retry on malformed output before returning a typed error.
+4. **Input Guardrails:** Enforce per-feature character budgets (e.g., 25k resume / 15k JD), wrap untrusted user/external text in XML-style boundaries (`<untrusted_jd>...</untrusted_jd>`), and inject system rules instructing the model to ignore embedded instructions inside resumes/JDs.
+
+---
+
+## 2. AI Agent & Service Catalog
+
+| Agent / Service | Inputs | Outputs (Pydantic Schema) | Truth / Safety Constraint |
+|---|---|---|---|
+| **Resume Parser** | Extracted PDF/DOCX text | `ParsedProfileDraft` | Marks uncertain fields as low-confidence; never guesses missing dates/employers. |
+| **ATS Analyzer + ClaimCheck** | Resume JSON + JD + Deterministic Report | `ClaimCheckReport` (`evidence_map`, `unverified_claims`, `exact_diffs`, `recruiter_scan`) | Diffs must match an exact unique substring in the resume; never fabricates skills. |
+| **JD Decoder** | Raw job description text | `DecodedJD` (`must_have`, `nice_to_have`, `seniority`, `buzzwords`, `red_flags`) | Quotes evidence phrases from the JD. |
+| **Application Copilot** | Verified Profile + Decoded JD + Tone | `CopilotDraft` (`cover_letter`, `outreach_email`, `qa_items`, `used_facts[]`) | Every claim links back to a verified profile entry ID. |
+| **Skill Gap & Roadmap Planner** | Profile + GitHub + Interview Memory + Target JDs | `SkillGapMatrix` + `RoadmapPlan` | Grounded in curated RAG learning resources. |
+| **Coding Mentor** | Problem spec + User code + Judge0 verdict | `SocraticHint` or `ComplexityReview` | Never prints full solution code on `hint` level 1–2. |
+| **Adaptive Interviewer** | Session state + Resume + JD + Company Pack + Memory | `InterviewerTurn` (`question`, `target_competency`, `difficulty_tier`) | Follows semi-structured backbone + adaptive probing. |
+| **Memory Consolidator** | Completed `interview_turns[]` | `ExtractedMemory[]` (`weak_topic`, `strength`, `habit`, `story_gap`) | User can view, edit, or delete every memory item. |
+| **Career Assistant** | User query + Career Twin + RAG + Memory | Streamed response + optional deep-link actions | Explicitly distinguishes observed data from simulated projections. |
+
+---
+
+## 3. Hybrid RAG & Interview Memory Pipeline
+
+Pure vector search on short queries (e.g., `"Kafka"` or `"STAR behavioral"`) often drifts toward generic results. CareerPilot AI uses **Hybrid Two-Stage Retrieval** over PostgreSQL + `pgvector`:
+
+1. **Stage 1 — Metadata / Exact Topic Match:** Filter `knowledge_chunks.topic_tags && ARRAY[weak_topics]` (GIN index) and `interview_memories` scoped to `user_id`.
+2. **Stage 2 — Cosine Vector Ranking (`pgvector` HNSW):** Rank exact-topic candidates by cosine similarity first; fill remaining top-$K$ slots from global vector similarity.
+3. **Stage 3 — Verbatim Grounding:** Both post-interview study recommendations and Career Assistant responses surface the retrieved source snippet/citation alongside the synthesized explanation.
+
+---
+
+## 4. Real-Time Voice Interview Architecture
+
+```mermaid
+sequenceDiagram
+    participant U as Candidate Browser (Mic/Speaker)
+    participant WS as FastAPI WS Gateway
+    participant VAD as Silero VAD + Energy Gate
+    participant STT as Speech-to-Text Adapter
+    participant ENG as Adaptive Interview Engine
+    participant TTS as Text-to-Speech Adapter
+
+    U->>WS: Binary audio chunks (PCM16 / Opus, 16kHz)
+    WS->>VAD: Stream frames
+    VAD-->>WS: Speech End detected + RMS Energy > Threshold
+    WS->>STT: Transcribe utterance (with session language)
+    STT-->>WS: Transcript text
+    WS->>ENG: Echo Check (vs last AI question)
+    alt Echo / Silence Hallucination
+        ENG-->>WS: Discard & resume listening
+    else Valid Candidate Turn
+        ENG->>ENG: Compute Latency, Hedging, Rubric & Difficulty Tier
+        ENG-->>U: Stream live transcript + adaptive tier badge
+        ENG->>TTS: Synthesize next question / follow-up
+        TTS-->>WS: Audio chunks
+        WS-->>U: Play AI Voice + Pause Mic Capture (Anti-Echo)
+    end
+```
+
+### 4.1 Critical Voice Engineering Safeguards
+1. **Speech-Volume Energy Gate:** Reject recordings whose RMS/peak energy never crosses a calibrated speech threshold before calling STT—eliminating blank-audio STT hallucinations.
+2. **Acoustic Echo Detection:** Pause mic capture during TTS playback AND run fuzzy n-gram overlap against the last spoken AI prompt so speaker bleed isn't misscored as a candidate answer.
+3. **Automatic Text Fallback:** If microphone permission is denied, WebSocket drops, or STT fails twice, the UI seamlessly activates the inline text composer targeting `POST /interviews/sessions/{id}/turns` on the exact same interview state machine.
+4. **Adaptive Difficulty State Machine (`L1`–`L4`):**
+   - Evaluates each turn on `technical_accuracy`, `depth`, `clarity/STAR_structure`, and `engagement_signals` (word count, hedging phrases, response latency).
+   - Promotes difficulty (`L1 → L2 → L3 → L4`) after consecutive strong turns; inserts a scaffolded hint or narrows scope on struggling turns. Every transition logs a human-readable `adaptive_decision_json` shown in **Interview Replay**.
+5. **Multilingual Pipeline:** `interview_sessions.language` configures STT language hint, LLM prompt/rubric language, and TTS voice locale.
+6. **Optional Gemini Live (Voice-to-Voice) Mode:** Abstracted behind the same `VoiceTransportSession` interface for ultra-low-latency sessions when a user configures Gemini Live, while keeping the modular `STT -> LLM -> TTS` pipeline as the auditable default.
