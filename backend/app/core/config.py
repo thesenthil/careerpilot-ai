@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
+    upload_storage_dir: str = "./data/uploads"
+    max_resume_upload_bytes: int = 5 * 1024 * 1024
+
     ai_provider: Literal["gemini", "openai", "anthropic", "local"] = "gemini"
     gemini_api_key: str = ""
     gemini_model_fast: str = "gemini-2.5-flash"

@@ -1,6 +1,7 @@
 "use client";
 
-import { Award, Check, Globe, Plus, Sparkles, Star, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { Award, Check, Globe, Plus, Sparkles, Star, Trash2, UploadCloud, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -502,6 +503,12 @@ export default function ProfilePage() {
             <Plus className="h-4 w-4" />
             New Profile
           </Button>
+          <Link href="/resumes/upload">
+            <Button variant="outline" size="sm">
+              <UploadCloud className="h-4 w-4" />
+              Import Resume
+            </Button>
+          </Link>
         </div>
       </div>
 

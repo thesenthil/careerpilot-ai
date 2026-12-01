@@ -1,9 +1,11 @@
 """Shared offline test fixtures using in-memory SQLite async engine."""
 
 from collections.abc import AsyncGenerator
+from pathlib import Path
 
 import app.modules.auth.models  # noqa: F401
 import app.modules.profile.models  # noqa: F401
+import app.modules.resume.models  # noqa: F401
 import pytest
 from app.core.config import Settings, get_settings
 from app.core.db import Base, create_engine_and_sessionmaker, get_db_session
@@ -13,12 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @pytest.fixture
-def test_settings() -> Settings:
+def test_settings(tmp_path: Path) -> Settings:
     """Provide isolated test settings without live external keys."""
     return Settings(
         app_env="test",
         database_url="sqlite+aiosqlite:///:memory:",
         secret_key="test-only-secret-key-for-careerpilot-ai-unit-suite",
+        upload_storage_dir=str(tmp_path / "uploads"),
+        max_resume_upload_bytes=1024 * 1024,
         gemini_api_key="",
         cookie_secure=False,
     )

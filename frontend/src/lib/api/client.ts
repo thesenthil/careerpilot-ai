@@ -132,3 +132,49 @@ export async function apiRequest<T>(
 
   return (await response.json()) as T;
 }
+
+export async function apiUpload<T>(
+  path: string,
+  formData: FormData,
+  retryOn401 = true
+): Promise<T> {
+  const traceId = generateTraceId();
+  const headers: Record<string, string> = {
+    "x-trace-id": traceId,
+  };
+  const token = getStoredAccessToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    body: formData,
+    headers,
+    credentials: "include",
+  });
+
+  if (response.status === 401 && retryOn401) {
+    const newToken = await attemptTokenRefresh();
+    if (newToken) {
+      return apiUpload<T>(path, formData, false);
+    }
+  }
+
+  if (!response.ok) {
+    let problem: ProblemDetails | undefined;
+    try {
+      problem = (await response.json()) as ProblemDetails;
+    } catch {
+      problem = undefined;
+    }
+    throw new ApiError(
+      problem?.detail || `Upload failed with status ${response.status}`,
+      response.status,
+      problem?.trace_id || response.headers.get("x-trace-id") || traceId,
+      problem
+    );
+  }
+
+  return (await response.json()) as T;
+}
