@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-01  
-> **Current Phase:** Phase 2F — Hybrid ATS Resume Analyzer (In Progress on `feature/phase-2-resume-ats`)  
-> **Status:** 🟢 Phase 2E Complete (`phase-2e-document-export-complete`) · Implementing Phase 2F
+> **Current Phase:** Phase 2G — Phase 2 Integration, Browser E2E & Documentation (In Progress on `feature/phase-2-resume-ats`)  
+> **Status:** 🟢 Phase 2F Complete (`phase-2f-ats-analyzer-complete`) · Verifying End-to-End Integration & Docs
 
 ---
 
@@ -17,8 +17,8 @@
 | **Phase 2C** | Gemini AI Gateway | 🟢 **Complete** | Verified `gemini-3.5-flash-lite` & `gemini-3.8-flash` via official docs; `google-genai`, Pydantic JSON, Redis/memory rate limits, consent checks, `10/10` offline tests *(live key verification pending user `GEMINI_API_KEY`)* | `ai/gateway.py`, `ai/schemas.py`, `ai/rate_limiter.py`, `/api/v1/ai/status` |
 | **Phase 2D** | AI Resume Builder & 4 ATS Templates | 🟢 **Complete** | Migration `0004` on PostgreSQL, split-screen editor (all sections), 4 templates, autosave, undo/redo, version restore, truth-guarded AI (`12/12` backend tests, frontend lint/typecheck/tests pass) | `modules/resume/`, `/resumes` workspace |
 | **Phase 2E** | PDF & DOCX Document Export | 🟢 **Complete** | Single-source `python-docx` + PyMuPDF Story selectable-text PDF across all 4 templates, multi-page flow, text-layer parity verification, IDOR checks (`14/14` tests pass) | `adapters/documents/exporter.py`, `/resumes/{id}/export` |
-| **Phase 2F** | Hybrid ATS Resume Analyzer | 🟡 **In Progress** | Deterministic + evidence AI scoring, diffs, score history, comparison | `/ats` workspace |
-| **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | ⚪ Pending | Full workflow + live Postgres + browser screenshots + docs | Release readiness |
+| **Phase 2F** | Hybrid ATS Resume Analyzer | 🟢 **Complete** | Migration `0005` on PostgreSQL, deterministic 10-category scoring + evidence citations + optional consent-gated Gemini review + safe apply & before/after compare (`16/16` backend tests pass) | `modules/ats/`, `/ats` workspace |
+| **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟡 **In Progress** | Full workflow + live Postgres + browser screenshots + docs | Release readiness |
 | **Phase 3** | JD Decoder, Job Matching & AI Application Copilot | ⚪ Pending | JD parser schema tests, matcher scoring, Kanban tracker | Module 3 + JD Decoder, Application Copilot |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | ⚪ Pending | GitHub API mock tests, gap graph, RAG roadmap tests | Modules 6, 7 + GitHub Analyzer |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |

@@ -391,6 +391,11 @@ export default function ResumeEditorPage() {
             <FileCheck2 className="h-4 w-4" />
             {parityInfo ? `${Math.round(parityInfo.token_parity_ratio * 100)}% Parity` : "Verify Export"}
           </Button>
+          <Link href={`/ats?resumeId=${resumeId}`}>
+            <Button size="sm" variant="outline">
+              Analyze ATS
+            </Button>
+          </Link>
         </div>
       </div>
 
