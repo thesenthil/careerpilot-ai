@@ -3,6 +3,7 @@
 import asyncio
 from logging.config import fileConfig
 
+import app.modules.applications.models  # noqa: F401
 import app.modules.ats.models  # noqa: F401
 import app.modules.auth.models  # noqa: F401
 import app.modules.jobs.models  # noqa: F401

@@ -3,6 +3,7 @@
 from collections.abc import AsyncGenerator
 from pathlib import Path
 
+import app.modules.applications.models  # noqa: F401
 import app.modules.ats.models  # noqa: F401
 import app.modules.auth.models  # noqa: F401
 import app.modules.jobs.models  # noqa: F401

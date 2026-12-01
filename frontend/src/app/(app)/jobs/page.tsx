@@ -909,6 +909,9 @@ export default function JobsPage() {
                       )}
 
                       <div className="flex flex-wrap gap-2 pt-1">
+                        <Link href={`/copilot?jobId=${activeJob.id}`}>
+                          <Button size="sm">Draft Cover Letter &amp; Outreach</Button>
+                        </Link>
                         <Link
                           href={selectedResumeId ? `/ats?resumeId=${selectedResumeId}` : "/ats"}
                         >
