@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-02  
-> **Current Phase:** Phase 5B — Original 60+ Problem Library & Judging Engine (In Progress on `feature/phase-5-coding-interview-prep` · **5A Complete**)  
-> **Status:** 🟢 Phase 1–4 Complete (`356332a`) · 🟢 **5A Complete** (`0012_phase5a_coding`, `CodeExecutionGateway`, runtime/worker-health endpoints & threat model verified) · Building **5B Problem Catalog & Judging Engine**
+> **Current Phase:** Phase 5C — Monaco Coding Playground & Submission History (In Progress on `feature/phase-5-coding-interview-prep` · **5A–5B Complete**)  
+> **Status:** 🟢 Phase 1–4 Complete (`356332a`) · 🟢 **5A–5B Complete** (`63` original DSA problems across all `21` topics / `315` verified test cases, judging comparators, hidden-test confidentiality & drafts verified) · Building **5C Monaco Playground UI**
 
 ---
 
@@ -21,7 +21,7 @@
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
 | **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟢 **Complete** | **3A–3G Verified:** `0008_phase3e_copilot`, live discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` HNSW + `all-MiniLM-L6-v2`, Gemini JD Decoder & Copilot (6 formats + Truth Guard + PDF/DOCX), Kanban/Table Tracker + CSV safety, `31/31` backend pytest, `7/7` frontend vitest, `22/22` Next.js build routes, live browser E2E passed | `jobs/`, `applications/`, `copilot-studio.tsx` |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟢 **Complete** | `ruff`, `mypy`, `37` backend tests (`test_github_analyzer.py`, `test_github_portfolio_review.py`, `test_skill_gaps.py`, `test_roadmap_engine.py`, `test_resources_projects.py`, `test_roadmap_adaptation.py`), `tsc`, `eslint`, `vitest` (`10` tests), `next build` (`23` routes), live GitHub + Gemini + pgvector (`verify_phase4_live.py`), and Playwright browser E2E passed | `/github`, `/skills`, `/roadmap`, `/api/v1/github/*`, `/skills/*`, `/roadmaps/*`, `/resources/*`, `/projects/*` |
-| **Phase 5** | Coding Interview Prep + Judge0 Integration | 🟡 **In Progress** | **5A Complete** (`0012_phase5a_coding` 20 tables up/down verified on Postgres, `CodeExecutionGateway` w/ truthful WSL2 cgroup-v2 worker blocker reporting, rate/queue/size limits & tests pass); building **5B Problem Catalog & Judging** | `adapters/execution/`, `modules/coding/`, `/api/v1/coding/*` |
+| **Phase 5** | Coding Interview Prep + Judge0 Integration | 🟡 **In Progress** | **5A–5B Complete** (`0012_phase5a_coding`, `CodeExecutionGateway` w/ truthful worker blocker & queue limits, `63` original verified DSA problems / `315` verified test cases across all `21` topics, hidden-test redaction, drafts & judging engine verified); building **5C Monaco Playground UI** | `adapters/execution/`, `modules/coding/`, `/api/v1/coding/*` |
 | **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |
 | **Phase 7** | Career Twin, Assistant, Dashboard & Gamification | ⚪ Pending | Twin simulation math, Assistant RAG tools, Recharts & XP tests | Modules 9, 10 + Career Twin, Assistant |
 | **Phase 8** | Security Hardening, E2E Suite, Observability & Deploy | ⚪ Pending | Playwright E2E, axe accessibility, `pip-audit`, deploy configs | Full platform release readiness |
