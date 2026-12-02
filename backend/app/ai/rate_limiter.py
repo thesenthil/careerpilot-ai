@@ -10,16 +10,25 @@ from app.core.exceptions import RateLimitError
 
 
 class AIRateLimiter:
-    """Enforces per-user requests-per-minute caps across AI endpoints."""
+    """Enforces per-user requests-per-minute caps across AI and execution endpoints."""
 
-    def __init__(self, *, redis_url: str, max_per_minute: int) -> None:
+    def __init__(
+        self,
+        *,
+        redis_url: str,
+        max_per_minute: int,
+        key_prefix: str = "cp:ai_rl",
+        limit_label: str = "AI request",
+    ) -> None:
         self._redis_url = redis_url
         self._max_per_minute = max(1, max_per_minute)
+        self._key_prefix = key_prefix
+        self._limit_label = limit_label
         self._local_windows: dict[str, deque[float]] = defaultdict(deque)
 
     async def check_and_consume(self, user_id: uuid.UUID) -> None:
-        """Consume one AI request token or raise RateLimitError (HTTP 429)."""
-        key = f"cp:ai_rl:{user_id}"
+        """Consume one request token or raise RateLimitError (HTTP 429)."""
+        key = f"{self._key_prefix}:{user_id}"
         if self._redis_url and not self._redis_url.startswith("memory://"):
             try:
                 client = aioredis.from_url(
@@ -33,7 +42,7 @@ class AIRateLimiter:
                         await client.expire(key, 60)
                     if count > self._max_per_minute:
                         raise RateLimitError(
-                            f"AI request limit reached ({self._max_per_minute}/min). "
+                            f"{self._limit_label} limit reached ({self._max_per_minute}/min). "
                             "Please wait before trying again."
                         )
                     return
@@ -51,7 +60,7 @@ class AIRateLimiter:
             window.popleft()
         if len(window) >= self._max_per_minute:
             raise RateLimitError(
-                f"AI request limit reached ({self._max_per_minute}/min). "
+                f"{self._limit_label} limit reached ({self._max_per_minute}/min). "
                 "Please wait before trying again."
             )
         window.append(now)

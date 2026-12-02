@@ -73,6 +73,24 @@ class Settings(BaseSettings):
     github_max_file_bytes: int = 40_000
     github_max_total_bytes_per_repo: int = 120_000
 
+    # Isolated Code Execution & SQL Practice (Phase 5)
+    # Disabled by default until a cgroup-v1 Linux/microVM Judge0 worker is connected.
+    code_execution_enabled: bool = False
+    judge0_base_url: str = ""
+    judge0_api_key: str = ""
+    execution_max_concurrent: int = 2
+    execution_queue_max_pending: int = 8
+    execution_rate_limit_per_minute: int = 20
+    execution_max_source_bytes: int = 65_536
+    execution_max_stdin_bytes: int = 32_768
+    execution_max_stdout_bytes: int = 65_536
+    execution_cpu_time_limit_seconds: float = 2.0
+    execution_wall_time_limit_seconds: float = 5.0
+    execution_memory_limit_kb: int = 262_144
+    execution_max_processes: int = 16
+    sql_practice_timeout_ms: int = 1_000
+    sql_practice_max_rows: int = 200
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def cors_origins_list(self) -> list[str]:

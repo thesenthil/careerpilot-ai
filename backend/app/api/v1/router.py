@@ -7,6 +7,7 @@ from app.api.v1 import (
     applications,
     ats,
     auth,
+    coding,
     copilot,
     github,
     health,
@@ -37,3 +38,4 @@ api_router.include_router(skills.router)
 api_router.include_router(roadmap.router)
 api_router.include_router(resources.resources_router)
 api_router.include_router(resources.projects_router)
+api_router.include_router(coding.router)
