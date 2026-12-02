@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-02  
-> **Current Phase:** Phase 4F — Interactive Learning Workspaces UI (In Progress on `feature/phase-4-skill-gap-learning-roadmap` · 4A–4E Complete)  
-> **Status:** 🟢 Phase 3 Complete (`7a0aea3`) · 🟢 4A–4E Complete (`0011_phase4d_roadmap`, Resources & Project Recommendations verified) · Building **4F Learning Workspaces**
+> **Current Phase:** Phase 4G — Adaptive Roadmap Engine, Live Verification & Hardening (In Progress on `feature/phase-4-skill-gap-learning-roadmap` · 4A–4F Complete)  
+> **Status:** 🟢 Phase 3 Complete (`7a0aea3`) · 🟢 4A–4F Complete (`/github`, `/skills`, `/roadmap` workspaces verified) · Building **4G Adaptive Engine & Verification**
 
 ---
 
@@ -20,7 +20,7 @@
 | **Phase 2F** | Hybrid ATS Resume Analyzer | 🟢 **Complete** | Migration `0005` on PostgreSQL, deterministic 10-category scoring + evidence citations + optional consent-gated Gemini review + safe apply & before/after compare (`16/16` backend tests pass) | `modules/ats/`, `/ats` workspace |
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
 | **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟢 **Complete** | **3A–3G Verified:** `0008_phase3e_copilot`, live discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` HNSW + `all-MiniLM-L6-v2`, Gemini JD Decoder & Copilot (6 formats + Truth Guard + PDF/DOCX), Kanban/Table Tracker + CSV safety, `31/31` backend pytest, `7/7` frontend vitest, `22/22` Next.js build routes, live browser E2E passed | `jobs/`, `applications/`, `copilot-studio.tsx` |
-| **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟡 **In Progress** | **4A–4E Complete** (`0011_phase4d_roadmap`, 14 curated free resources incl. NPTEL/SWAYAM, URL validation, bookmarks, AI project briefs & roadmap import verified); building **4F Interactive Learning Workspaces** | `resources.py`, `projects_engine.py` |
+| **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟡 **In Progress** | **4A–4F Complete** (`/github`, `/skills`, `/roadmap` interactive workspaces, Recharts radar & skill tree views, resource library & project explorer verified via `tsc`, `eslint`, `vitest`, `next build`); building **4G Adaptive Roadmap Engine & Verification** | `/github`, `/skills`, `/roadmap` |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |
 | **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |
 | **Phase 7** | Career Twin, Assistant, Dashboard & Gamification | ⚪ Pending | Twin simulation math, Assistant RAG tools, Recharts & XP tests | Modules 9, 10 + Career Twin, Assistant |

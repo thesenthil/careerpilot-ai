@@ -7,6 +7,7 @@ import {
   FileSearch,
   FileText,
   Flame,
+  FolderGit2,
   LayoutDashboard,
   Map,
   MessageSquare,
@@ -56,6 +57,13 @@ export const WORKSPACE_NAV: NavItem[] = [
     phase: "Live",
     description: "Truth-grounded cover letters, recruiter outreach, and PDF/DOCX exports.",
   },
+  {
+    label: "GitHub Portfolio",
+    href: "/github",
+    icon: FolderGit2,
+    phase: "Live",
+    description: "Public repository stack, testing, CI/CD, and evidence readiness analysis.",
+  },
 ];
 
 export const MODULE_NAV: NavItem[] = [
@@ -88,7 +96,7 @@ export const MODULE_NAV: NavItem[] = [
     href: "/skills",
     icon: Compass,
     moduleNumber: 6,
-    phase: "Phase 4",
+    phase: "Live",
     description: "Evidence-weighted gap matrix comparing profile vs target roles.",
   },
   {
@@ -96,8 +104,8 @@ export const MODULE_NAV: NavItem[] = [
     href: "/roadmap",
     icon: Map,
     moduleNumber: 7,
-    phase: "Phase 4",
-    description: "Phased weekly study milestones grounded in curated RAG resources.",
+    phase: "Live",
+    description: "Phased weekly study milestones grounded in free curated resources.",
   },
   {
     label: "Coding Interview Prep",
