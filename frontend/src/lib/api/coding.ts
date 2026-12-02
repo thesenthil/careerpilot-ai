@@ -339,7 +339,153 @@ export const codingApi = {
       }
     );
   },
+
+  async listAssessments(): Promise<AssessmentDefinition[]> {
+    return apiRequest<AssessmentDefinition[]>("/api/v1/coding/assessments");
+  },
+
+  async createAssessment(payload: {
+    title: string;
+    duration_minutes: number;
+    problem_count: number;
+    topics: string[];
+    difficulties: Array<"easy" | "medium" | "hard">;
+    allow_ai_hints: boolean;
+  }): Promise<AssessmentDefinition> {
+    return apiRequest<AssessmentDefinition>("/api/v1/coding/assessments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async startAssessment(id: string): Promise<AssessmentAttempt> {
+    return apiRequest<AssessmentAttempt>(`/api/v1/coding/assessments/${id}/start`, {
+      method: "POST",
+    });
+  },
+
+  async listAssessmentAttempts(): Promise<AssessmentAttempt[]> {
+    return apiRequest<AssessmentAttempt[]>("/api/v1/coding/assessments/attempts");
+  },
+
+  async autosaveAssessment(
+    attemptId: string,
+    payload: { problem_id: string; language: CodingLanguage; source_code: string }
+  ): Promise<AssessmentAttempt> {
+    return apiRequest<AssessmentAttempt>(
+      `/api/v1/coding/assessments/attempts/${attemptId}/autosave`,
+      { method: "PUT", body: JSON.stringify(payload) }
+    );
+  },
+
+  async finalizeAssessment(attemptId: string): Promise<AssessmentAttempt> {
+    return apiRequest<AssessmentAttempt>(
+      `/api/v1/coding/assessments/attempts/${attemptId}/finalize`,
+      { method: "POST" }
+    );
+  },
+
+  async getAdaptiveRecommendations(): Promise<AdaptiveRecommendationsOut> {
+    return apiRequest<AdaptiveRecommendationsOut>("/api/v1/coding/adaptive-recommendations");
+  },
+
+  async addRecommendationToRoadmap(payload: {
+    topic_slug: string;
+    title: string;
+    description?: string;
+    estimated_minutes?: number;
+  }): Promise<{ roadmap_id: string; task_id: string; title: string; message: string }> {
+    return apiRequest("/api/v1/coding/adaptive-recommendations/add-to-roadmap", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getAnalytics(): Promise<CodingAnalyticsOut> {
+    return apiRequest<CodingAnalyticsOut>("/api/v1/coding/analytics");
+  },
 };
+
+export interface AssessmentDefinition {
+  id: string;
+  title: string;
+  mode: string;
+  duration_minutes: number;
+  allow_ai_hints: boolean;
+  problem_count: number;
+  disclaimer: string;
+  is_custom: boolean;
+}
+
+export interface AssessmentAttempt {
+  attempt_id: string;
+  assessment_id: string;
+  title: string;
+  status: string;
+  allow_ai_hints: boolean;
+  started_at: string;
+  expires_at: string;
+  completed_at: string | null;
+  remaining_seconds: number;
+  score_pct: number;
+  assigned_problem_ids: string[];
+  accepted_problem_ids: string[];
+  autosave_state_json: Record<string, string>;
+  disclaimer: string;
+}
+
+export interface AdaptiveRecommendationItem {
+  topic_slug: string;
+  problem_id: string | null;
+  problem_title: string;
+  difficulty: string;
+  priority: "high" | "medium" | "low";
+  reason: string;
+  evidence_source: string;
+}
+
+export interface AdaptiveRecommendationsOut {
+  recommendations: AdaptiveRecommendationItem[];
+  linked_skill_gaps: string[];
+}
+
+export interface TopicAnalyticsItem {
+  slug: string;
+  name: string;
+  solved: number;
+  total: number;
+  accepted_submissions: number;
+  total_submissions: number;
+  readiness_estimate: number;
+}
+
+export interface DifficultyBreakdownItem {
+  difficulty: string;
+  solved: number;
+  total: number;
+}
+
+export interface ActivityDayItem {
+  date: string;
+  events: number;
+  accepted: number;
+}
+
+export interface CodingAnalyticsOut {
+  overall_readiness: number;
+  total_problems_solved: number;
+  total_curated_problems: number;
+  total_judged_submissions: number;
+  accepted_judged_submissions: number;
+  sql_solved_count: number;
+  placement_quizzes_taken: number;
+  assessments_completed: number;
+  language_counts: Record<string, number>;
+  difficulty_breakdown: DifficultyBreakdownItem[];
+  topic_mastery: TopicAnalyticsItem[];
+  activity_heatmap: ActivityDayItem[];
+  formula_explanation: string;
+}
 
 export interface SQLChallengeSummary {
   id: string;

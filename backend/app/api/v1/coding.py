@@ -15,8 +15,17 @@ from app.core.db import get_db_session
 from app.core.security import get_current_user
 from app.modules.auth.models import User
 from app.modules.coding.ai_mentor import CodingMentorService
+from app.modules.coding.assessments_analytics import AssessmentAnalyticsService
 from app.modules.coding.placement import PlacementService
 from app.modules.coding.schemas import (
+    AdaptiveRecommendationsOut,
+    AddToRoadmapOut,
+    AddToRoadmapRequest,
+    AssessmentAttemptOut,
+    AssessmentAutosaveRequest,
+    AssessmentCreateRequest,
+    AssessmentDefinitionOut,
+    CodingAnalyticsOut,
     CodingHintOut,
     CodingProblemDetailOut,
     CodingReviewOut,
@@ -418,4 +427,125 @@ async def evaluate_placement_track(
 ) -> PlacementEvaluateOut:
     return await PlacementService(session).evaluate_track(
         user_id=current_user.id, track_slug=track_slug, payload=payload
+    )
+
+
+@router.get("/assessments", response_model=list[AssessmentDefinitionOut])
+async def list_coding_assessments(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[AssessmentDefinitionOut]:
+    return await AssessmentAnalyticsService(session, settings).list_assessments(
+        user_id=current_user.id
+    )
+
+
+@router.post(
+    "/assessments",
+    response_model=AssessmentDefinitionOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_coding_assessment(
+    payload: AssessmentCreateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AssessmentDefinitionOut:
+    return await AssessmentAnalyticsService(session, settings).create_custom_assessment(
+        user_id=current_user.id, payload=payload
+    )
+
+
+@router.post("/assessments/{assessment_id}/start", response_model=AssessmentAttemptOut)
+async def start_coding_assessment(
+    assessment_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AssessmentAttemptOut:
+    return await AssessmentAnalyticsService(session, settings).start_assessment(
+        user_id=current_user.id, assessment_id=assessment_id
+    )
+
+
+@router.get("/assessments/attempts", response_model=list[AssessmentAttemptOut])
+async def list_coding_assessment_attempts(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[AssessmentAttemptOut]:
+    return await AssessmentAnalyticsService(session, settings).list_attempts(
+        user_id=current_user.id
+    )
+
+
+@router.get("/assessments/attempts/{attempt_id}", response_model=AssessmentAttemptOut)
+async def get_coding_assessment_attempt(
+    attempt_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AssessmentAttemptOut:
+    return await AssessmentAnalyticsService(session, settings).get_attempt(
+        user_id=current_user.id, attempt_id=attempt_id
+    )
+
+
+@router.put("/assessments/attempts/{attempt_id}/autosave", response_model=AssessmentAttemptOut)
+async def autosave_coding_assessment_attempt(
+    attempt_id: uuid.UUID,
+    payload: AssessmentAutosaveRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AssessmentAttemptOut:
+    return await AssessmentAnalyticsService(session, settings).autosave_attempt(
+        user_id=current_user.id, attempt_id=attempt_id, payload=payload
+    )
+
+
+@router.post("/assessments/attempts/{attempt_id}/finalize", response_model=AssessmentAttemptOut)
+async def finalize_coding_assessment_attempt(
+    attempt_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AssessmentAttemptOut:
+    return await AssessmentAnalyticsService(session, settings).finalize_attempt(
+        user_id=current_user.id, attempt_id=attempt_id
+    )
+
+
+@router.get("/adaptive-recommendations", response_model=AdaptiveRecommendationsOut)
+async def get_coding_adaptive_recommendations(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AdaptiveRecommendationsOut:
+    return await AssessmentAnalyticsService(session, settings).get_adaptive_recommendations(
+        user_id=current_user.id
+    )
+
+
+@router.post("/adaptive-recommendations/add-to-roadmap", response_model=AddToRoadmapOut)
+async def add_coding_recommendation_to_roadmap(
+    payload: AddToRoadmapRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AddToRoadmapOut:
+    return await AssessmentAnalyticsService(session, settings).add_recommendation_to_roadmap(
+        user_id=current_user.id, payload=payload
+    )
+
+
+@router.get("/analytics", response_model=CodingAnalyticsOut)
+async def get_coding_analytics(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> CodingAnalyticsOut:
+    return await AssessmentAnalyticsService(session, settings).get_coding_analytics(
+        user_id=current_user.id
     )

@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  BarChart3,
   BookOpen,
   Bug,
   CheckCircle2,
@@ -17,12 +18,17 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  Timer,
   Trash2,
   Workflow,
   Wrench,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlgoVisualizer } from "@/components/coding/algo-visualizer";
+import {
+  CodingAnalyticsTab,
+  MockAssessmentsTab,
+} from "@/components/coding/assessments-analytics-tabs";
 import { MonacoIDE } from "@/components/coding/monaco-ide";
 import { PlacementTracksTab, SqlPracticeTab } from "@/components/coding/sql-placement-tabs";
 import { Alert } from "@/components/ui/alert";
@@ -53,6 +59,8 @@ type CodingTab =
   | "sql"
   | "visualizer"
   | "placement"
+  | "assessments"
+  | "analytics"
   | "submissions";
 type ConsoleTab = "public" | "custom" | "output" | "mentor";
 
@@ -495,6 +503,8 @@ export default function CodingWorkspacePage() {
             ["sql", "SQL Sandbox", Database],
             ["visualizer", "Algorithm Visualizer", Workflow],
             ["placement", "Placement Tracks", GraduationCap],
+            ["assessments", "Mock Assessments", Timer],
+            ["analytics", "Coding Analytics", BarChart3],
             ["submissions", `Submission History (${submissions.length})`, History],
           ] as const
         ).map(([id, label, Icon]) => (
@@ -1160,6 +1170,10 @@ export default function CodingWorkspacePage() {
       {tab === "sql" && <SqlPracticeTab />}
       {tab === "visualizer" && <AlgoVisualizer />}
       {tab === "placement" && <PlacementTracksTab />}
+      {tab === "assessments" && <MockAssessmentsTab topics={topics} />}
+      {tab === "analytics" && (
+        <CodingAnalyticsTab onOpenProblem={(pid) => void openProblem(pid)} />
+      )}
     </div>
   );
 }

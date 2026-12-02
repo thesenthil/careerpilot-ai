@@ -336,3 +336,116 @@ class PlacementEvaluateOut(BaseModel):
     correct_count: int
     score_pct: float
     results: list[PlacementQuestionResultOut]
+
+
+class AssessmentCreateRequest(BaseModel):
+    title: str = Field(min_length=3, max_length=160)
+    duration_minutes: int = Field(default=45, ge=10, le=180)
+    problem_count: int = Field(default=3, ge=1, le=6)
+    topics: list[str] = Field(default_factory=list, max_length=6)
+    difficulties: list[Literal["easy", "medium", "hard"]] = Field(
+        default_factory=list, max_length=3
+    )
+    allow_ai_hints: bool = False
+
+
+class AssessmentDefinitionOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    mode: str
+    duration_minutes: int
+    allow_ai_hints: bool
+    problem_count: int
+    disclaimer: str
+    is_custom: bool
+
+
+class AssessmentAutosaveRequest(BaseModel):
+    problem_id: uuid.UUID
+    language: ExecutionLanguage
+    source_code: str = Field(max_length=65_536)
+
+
+class AssessmentAttemptOut(BaseModel):
+    attempt_id: uuid.UUID
+    assessment_id: uuid.UUID
+    title: str
+    status: str
+    allow_ai_hints: bool
+    started_at: datetime
+    expires_at: datetime
+    completed_at: datetime | None
+    remaining_seconds: int
+    score_pct: float
+    assigned_problem_ids: list[str]
+    accepted_problem_ids: list[str] = Field(default_factory=list)
+    autosave_state_json: dict[str, str] = Field(default_factory=dict)
+    disclaimer: str
+
+
+class AdaptiveRecommendationItem(BaseModel):
+    topic_slug: str
+    problem_id: uuid.UUID | None = None
+    problem_title: str = ""
+    difficulty: str = ""
+    priority: Literal["high", "medium", "low"]
+    reason: str
+    evidence_source: str
+
+
+class AdaptiveRecommendationsOut(BaseModel):
+    recommendations: list[AdaptiveRecommendationItem]
+    linked_skill_gaps: list[str] = Field(default_factory=list)
+
+
+class AddToRoadmapRequest(BaseModel):
+    topic_slug: str = Field(min_length=2, max_length=60)
+    title: str = Field(min_length=3, max_length=220)
+    description: str = Field(default="", max_length=1000)
+    estimated_minutes: int = Field(default=45, ge=10, le=300)
+    roadmap_id: uuid.UUID | None = None
+
+
+class AddToRoadmapOut(BaseModel):
+    roadmap_id: uuid.UUID
+    task_id: uuid.UUID
+    title: str
+    message: str
+
+
+class TopicAnalyticsItem(BaseModel):
+    slug: str
+    name: str
+    solved: int
+    total: int
+    accepted_submissions: int
+    total_submissions: int
+    readiness_estimate: float
+
+
+class DifficultyBreakdownItem(BaseModel):
+    difficulty: str
+    solved: int
+    total: int
+
+
+class ActivityDayItem(BaseModel):
+    date: str
+    events: int
+    accepted: int
+
+
+class CodingAnalyticsOut(BaseModel):
+    overall_readiness: float
+    total_problems_solved: int
+    total_curated_problems: int
+    total_judged_submissions: int
+    accepted_judged_submissions: int
+    sql_solved_count: int
+    placement_quizzes_taken: int
+    assessments_completed: int
+    language_counts: dict[str, int]
+    difficulty_breakdown: list[DifficultyBreakdownItem]
+    topic_mastery: list[TopicAnalyticsItem]
+    activity_heatmap: list[ActivityDayItem]
+    formula_explanation: str
