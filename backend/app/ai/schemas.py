@@ -312,3 +312,23 @@ class GeneratedCodingProblemAI(BaseModel):
     python_reference_code: str = Field(min_length=15, max_length=6000)
     starters: list[GeneratedStarterAI] = Field(default_factory=list)
     test_cases: list[GeneratedTestCaseAI] = Field(min_length=3, max_length=10)
+
+
+class GeneratedInterviewTurnAI(BaseModel):
+    """Adaptive interview turn generated within strict role, context & language guardrails."""
+
+    question_text: str = Field(min_length=12, max_length=2500)
+    target_category: str = Field(default="technical", max_length=60)
+    difficulty_tier: int = Field(default=2, ge=1, le=4)
+    adaptive_action: Literal[
+        "initial",
+        "deepen",
+        "simplify",
+        "pivot_concept",
+        "advance_next",
+        "follow_up",
+    ] = "initial"
+    adaptive_reason: str = Field(default="", max_length=500)
+    expected_concepts: list[str] = Field(default_factory=list, max_length=8)
+    bilingual_bridge_note: str = Field(default="", max_length=400)
+    interviewer_transition: str = Field(default="", max_length=400)

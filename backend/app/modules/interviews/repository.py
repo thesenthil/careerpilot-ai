@@ -9,11 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.modules.interviews.models import (
+    AnswerEvaluation,
     EvaluationRubric,
     InterviewerPersona,
     InterviewQuestion,
     InterviewQuestionCategory,
     InterviewQuestionVersion,
+    InterviewReport,
+    InterviewSession,
+    InterviewSessionEvent,
+    InterviewTurn,
+    SpeechMetric,
 )
 
 
@@ -182,3 +188,163 @@ class InterviewCatalogRepository:
         await self._session.flush()
         loaded = await self.get_question_for_user(question_id=q_row.id, user_id=user_id)
         return loaded or q_row
+
+
+class InterviewSessionRepository:
+    """Strict user_id-scoped repository for sessions, turns, evaluations, and events."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def count_active_sessions(self, user_id: uuid.UUID) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(InterviewSession)
+            .where(
+                InterviewSession.user_id == user_id,
+                InterviewSession.status.in_(["in_progress", "paused"]),
+            )
+        )
+        return int((await self._session.scalar(stmt)) or 0)
+
+    async def list_sessions(
+        self, *, user_id: uuid.UUID, limit: int = 30, offset: int = 0
+    ) -> list[InterviewSession]:
+        stmt = (
+            select(InterviewSession)
+            .options(selectinload(InterviewSession.turns))
+            .where(InterviewSession.user_id == user_id)
+            .order_by(InterviewSession.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return list((await self._session.scalars(stmt)).all())
+
+    async def get_session(
+        self, *, user_id: uuid.UUID, session_id: uuid.UUID
+    ) -> InterviewSession | None:
+        stmt = (
+            select(InterviewSession)
+            .options(
+                selectinload(InterviewSession.turns).selectinload(InterviewTurn.evaluation),
+                selectinload(InterviewSession.turns).selectinload(InterviewTurn.speech_metric),
+            )
+            .where(
+                InterviewSession.id == session_id,
+                InterviewSession.user_id == user_id,
+            )
+            .execution_options(populate_existing=True)
+        )
+        return await self._session.scalar(stmt)
+
+    async def get_turn(
+        self, *, user_id: uuid.UUID, session_id: uuid.UUID, turn_id: uuid.UUID
+    ) -> InterviewTurn | None:
+        stmt = (
+            select(InterviewTurn)
+            .options(
+                selectinload(InterviewTurn.evaluation),
+                selectinload(InterviewTurn.speech_metric),
+            )
+            .where(
+                InterviewTurn.id == turn_id,
+                InterviewTurn.session_id == session_id,
+                InterviewTurn.user_id == user_id,
+            )
+        )
+        return await self._session.scalar(stmt)
+
+    async def get_persona(self, slug: str) -> InterviewerPersona | None:
+        return await self._session.scalar(
+            select(InterviewerPersona).where(InterviewerPersona.slug == slug)
+        )
+
+    async def find_candidate_questions(
+        self,
+        *,
+        user_id: uuid.UUID,
+        categories: list[str],
+        difficulty: str | None = None,
+        exclude_ids: set[uuid.UUID] | None = None,
+        limit: int = 40,
+    ) -> list[InterviewQuestion]:
+        filters = [
+            or_(
+                InterviewQuestion.owner_user_id.is_(None),
+                InterviewQuestion.owner_user_id == user_id,
+            )
+        ]
+        if categories:
+            filters.append(InterviewQuestion.category_slug.in_(categories))
+        if difficulty:
+            filters.append(InterviewQuestion.difficulty == difficulty)
+        if exclude_ids:
+            filters.append(InterviewQuestion.id.not_in(list(exclude_ids)))
+        stmt = (
+            select(InterviewQuestion)
+            .where(*filters)
+            .order_by(InterviewQuestion.slug.asc())
+            .limit(limit)
+        )
+        return list((await self._session.scalars(stmt)).all())
+
+    async def get_question_concepts(self, question_id: uuid.UUID | None) -> list[str]:
+        if question_id is None:
+            return []
+        row = await self._session.scalar(
+            select(InterviewQuestion).where(InterviewQuestion.id == question_id)
+        )
+        return list(row.expected_concepts_json or []) if row is not None else []
+
+    async def add_session(self, row: InterviewSession) -> InterviewSession:
+        self._session.add(row)
+        await self._session.flush()
+        return row
+
+    async def add_turn(self, row: InterviewTurn) -> InterviewTurn:
+        self._session.add(row)
+        await self._session.flush()
+        return row
+
+    async def upsert_turn_evaluation(self, row: AnswerEvaluation) -> AnswerEvaluation:
+        self._session.add(row)
+        await self._session.flush()
+        return row
+
+    async def upsert_speech_metric(self, row: SpeechMetric) -> SpeechMetric:
+        self._session.add(row)
+        await self._session.flush()
+        return row
+
+    async def add_event(self, row: InterviewSessionEvent) -> InterviewSessionEvent:
+        self._session.add(row)
+        await self._session.flush()
+        return row
+
+    async def list_events(
+        self, *, user_id: uuid.UUID, session_id: uuid.UUID
+    ) -> list[InterviewSessionEvent]:
+        stmt = (
+            select(InterviewSessionEvent)
+            .where(
+                InterviewSessionEvent.session_id == session_id,
+                InterviewSessionEvent.user_id == user_id,
+            )
+            .order_by(InterviewSessionEvent.created_at.asc())
+        )
+        return list((await self._session.scalars(stmt)).all())
+
+    async def get_report(
+        self, *, user_id: uuid.UUID, session_id: uuid.UUID
+    ) -> InterviewReport | None:
+        return await self._session.scalar(
+            select(InterviewReport).where(
+                InterviewReport.session_id == session_id,
+                InterviewReport.user_id == user_id,
+            )
+        )
+
+    async def save_report(self, row: InterviewReport) -> InterviewReport:
+        self._session.add(row)
+        await self._session.flush()
+        return row

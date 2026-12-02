@@ -8,24 +8,51 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.gateway import AIGateway
+from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
 from app.core.exceptions import NotFoundError
 from app.core.security import get_current_user
 from app.modules.auth.models import User
 from app.modules.interviews.catalog.seeder import ensure_interview_catalog_seeded
+from app.modules.interviews.context_builder import InterviewContextBuilder
+from app.modules.interviews.engine import (
+    InterviewEngine,
+    serialize_session,
+    serialize_session_summary,
+)
 from app.modules.interviews.models import InterviewQuestion
-from app.modules.interviews.repository import InterviewCatalogRepository
+from app.modules.interviews.repository import (
+    InterviewCatalogRepository,
+    InterviewSessionRepository,
+)
 from app.modules.interviews.schemas import (
     CategoryOut,
+    ContextPreviewRequest,
     CustomQuestionCreateRequest,
+    GroundedContextOut,
+    InterviewSessionOut,
+    InterviewSessionSummaryOut,
+    InterviewTurnOut,
     PersonaOut,
     QuestionDetailOut,
     QuestionListOut,
     QuestionSummaryOut,
     RubricOut,
+    SessionCreateRequest,
+    SessionTurnSubmitRequest,
+    TurnBookmarkRequest,
+    TurnStepResultOut,
 )
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
+
+
+def get_interview_ai_gateway(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AIGateway:
+    """Overridable AIGateway dependency for clean unit & integration testing."""
+    return AIGateway(settings)
 
 
 def _to_question_summary(row: InterviewQuestion) -> QuestionSummaryOut:
@@ -200,9 +227,7 @@ async def get_interview_question_detail(
     return _to_question_detail(row, hide_rubric_keys=hide_rubric_keys)
 
 
-@router.post(
-    "/questions", response_model=QuestionDetailOut, status_code=status.HTTP_201_CREATED
-)
+@router.post("/questions", response_model=QuestionDetailOut, status_code=status.HTTP_201_CREATED)
 async def create_custom_interview_question(
     payload: CustomQuestionCreateRequest,
     current_user: Annotated[User, Depends(get_current_user)],
@@ -226,3 +251,165 @@ async def create_custom_interview_question(
     )
     await session.commit()
     return _to_question_detail(row, hide_rubric_keys=False)
+
+
+# --- Phase 6B: Grounded Context Preview & Adaptive Interview Sessions ---
+
+
+@router.post("/context-preview", response_model=GroundedContextOut)
+async def preview_interview_context(
+    payload: ContextPreviewRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> GroundedContextOut:
+    return await InterviewContextBuilder(session).build_context(
+        user_id=current_user.id,
+        profile_id=payload.profile_id,
+        resume_id=payload.resume_id,
+        job_posting_id=payload.job_posting_id,
+        application_id=payload.application_id,
+        company_pack_slug=payload.company_pack_slug,
+        include_github=payload.include_github,
+        include_skill_gaps=payload.include_skill_gaps,
+        use_interview_memory=payload.use_interview_memory,
+    )
+
+
+@router.get("/sessions", response_model=list[InterviewSessionSummaryOut])
+async def list_interview_sessions(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[InterviewSessionSummaryOut]:
+    rows = await InterviewSessionRepository(session).list_sessions(
+        user_id=current_user.id, limit=limit, offset=offset
+    )
+    return [serialize_session_summary(row) for row in rows]
+
+
+@router.post("/sessions", response_model=InterviewSessionOut, status_code=status.HTTP_201_CREATED)
+async def create_interview_session(
+    payload: SessionCreateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_interview_ai_gateway)],
+) -> InterviewSessionOut:
+    await ensure_interview_catalog_seeded(session)
+    engine = InterviewEngine(session, settings, ai_gateway)
+    out = await engine.create_session(user_id=current_user.id, payload=payload)
+    await session.commit()
+    return out
+
+
+@router.get("/sessions/{session_id}", response_model=InterviewSessionOut)
+async def get_interview_session(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> InterviewSessionOut:
+    row = await InterviewSessionRepository(session).get_session(
+        user_id=current_user.id, session_id=session_id
+    )
+    if row is None:
+        raise NotFoundError("Interview session not found.")
+    return serialize_session(row)
+
+
+@router.post("/sessions/{session_id}/start", response_model=InterviewSessionOut)
+async def start_interview_session(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_interview_ai_gateway)],
+) -> InterviewSessionOut:
+    await ensure_interview_catalog_seeded(session)
+    out = await InterviewEngine(session, settings, ai_gateway).start_session(
+        user_id=current_user.id, session_id=session_id
+    )
+    await session.commit()
+    return out
+
+
+@router.post("/sessions/{session_id}/pause", response_model=InterviewSessionOut)
+async def pause_interview_session(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    elapsed_seconds: Annotated[int | None, Query(ge=0)] = None,
+) -> InterviewSessionOut:
+    out = await InterviewEngine(session, settings).pause_session(
+        user_id=current_user.id, session_id=session_id, elapsed_seconds=elapsed_seconds
+    )
+    await session.commit()
+    return out
+
+
+@router.post("/sessions/{session_id}/resume", response_model=InterviewSessionOut)
+async def resume_interview_session(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_interview_ai_gateway)],
+) -> InterviewSessionOut:
+    await ensure_interview_catalog_seeded(session)
+    out = await InterviewEngine(session, settings, ai_gateway).resume_session(
+        user_id=current_user.id, session_id=session_id
+    )
+    await session.commit()
+    return out
+
+
+@router.post("/sessions/{session_id}/cancel", response_model=InterviewSessionOut)
+async def cancel_interview_session(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> InterviewSessionOut:
+    out = await InterviewEngine(session, settings).cancel_session(
+        user_id=current_user.id, session_id=session_id
+    )
+    await session.commit()
+    return out
+
+
+@router.post("/sessions/{session_id}/turns", response_model=TurnStepResultOut)
+async def submit_interview_turn(
+    session_id: uuid.UUID,
+    payload: SessionTurnSubmitRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_interview_ai_gateway)],
+) -> TurnStepResultOut:
+    await ensure_interview_catalog_seeded(session)
+    out = await InterviewEngine(session, settings, ai_gateway).submit_turn(
+        user_id=current_user.id, session_id=session_id, payload=payload
+    )
+    await session.commit()
+    return out
+
+
+@router.patch("/sessions/{session_id}/turns/{turn_id}/bookmark", response_model=InterviewTurnOut)
+async def bookmark_interview_turn(
+    session_id: uuid.UUID,
+    turn_id: uuid.UUID,
+    payload: TurnBookmarkRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> InterviewTurnOut:
+    out = await InterviewEngine(session, settings).bookmark_turn(
+        user_id=current_user.id,
+        session_id=session_id,
+        turn_id=turn_id,
+        is_bookmarked=payload.is_bookmarked,
+        bookmark_note=payload.bookmark_note,
+    )
+    await session.commit()
+    return out
