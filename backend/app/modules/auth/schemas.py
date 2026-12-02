@@ -76,8 +76,18 @@ class UserUpdateRequest(BaseModel):
     theme_preference: ThemeType | None = None
 
 
+ConsentType = Literal[
+    "voice_audio_recording",
+    "github_analysis",
+    "ai_processing",
+    "interview_memory",
+    "microphone_speech",
+    "external_speech_provider",
+]
+
+
 class ConsentUpdateRequest(BaseModel):
     """Update a single user privacy consent flag."""
 
-    consent_type: Literal["voice_audio_recording", "github_analysis", "ai_processing"]
+    consent_type: ConsentType
     granted: bool

@@ -91,6 +91,20 @@ class Settings(BaseSettings):
     sql_practice_timeout_ms: int = 1_000
     sql_practice_max_rows: int = 200
 
+    # AI Interview Prep & Modular Voice Runtime (Phase 6)
+    # Gemini Live bidiGenerateContent and local Whisper engines stay disabled by default.
+    voice_stt_provider: Literal["browser_web_speech", "faster_whisper_disabled"] = (
+        "browser_web_speech"
+    )
+    voice_tts_provider: Literal["browser_speech_synthesis", "disabled"] = (
+        "browser_speech_synthesis"
+    )
+    gemini_live_enabled: bool = False
+    interview_max_duration_minutes: int = 90
+    interview_max_concurrent_sessions: int = 3
+    interview_max_audio_upload_bytes: int = 10 * 1024 * 1024
+    interview_audio_retention_days: int = 30
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def cors_origins_list(self) -> list[str]:

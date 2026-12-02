@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-02  
-> **Current Phase:** Phase 5 Complete & Live Verified (`phase-5g-complete` on `feature/phase-5-coding-interview-prep` · Ready for Phase 6 Approval)  
-> **Status:** 🟢 Phases 1–5 Complete (`63` verified DSA problems across `21` topics / `315` tests, Monaco Playground, AI Mentor/Debugger/Generator, isolated `:memory:` SQLite SQL Sandbox, `11`-algorithm Visualizer, `13` Placement Tracks, Timed Mock Assessments, Adaptive Recommender -> Roadmap & Analytics + Security/Live AI/E2E verified; Judge0 worker honestly gated offline on WSL2 cgroup v2)
+> **Current Phase:** Phase 6A Complete (`phase-6a-interview-schema-question-bank-complete` on `feature/phase-6-ai-interview-voice` · Next: Phase 6B Adaptive Interview Engine)  
+> **Status:** 🟢 Phases 1–5 Complete + Phase 6A Complete (`0013_phase6a_interviews` migration across 14 normalized tables, `31` categories, `9` personas, `310` curated quality-verified questions & hidden rubrics, opt-out default Phase 6 privacy consents)
 
 ---
 
@@ -22,7 +22,7 @@
 | **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟢 **Complete** | **3A–3G Verified:** `0008_phase3e_copilot`, live discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` HNSW + `all-MiniLM-L6-v2`, Gemini JD Decoder & Copilot (6 formats + Truth Guard + PDF/DOCX), Kanban/Table Tracker + CSV safety, `31/31` backend pytest, `7/7` frontend vitest, `22/22` Next.js build routes, live browser E2E passed | `jobs/`, `applications/`, `copilot-studio.tsx` |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟢 **Complete** | `ruff`, `mypy`, `37` backend tests (`test_github_analyzer.py`, `test_github_portfolio_review.py`, `test_skill_gaps.py`, `test_roadmap_engine.py`, `test_resources_projects.py`, `test_roadmap_adaptation.py`), `tsc`, `eslint`, `vitest` (`10` tests), `next build` (`23` routes), live GitHub + Gemini + pgvector (`verify_phase4_live.py`), and Playwright browser E2E passed | `/github`, `/skills`, `/roadmap`, `/api/v1/github/*`, `/skills/*`, `/roadmaps/*`, `/resources/*`, `/projects/*` |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | 🟢 **Complete** | `0012_phase5a_coding` (`20` tables), truthful `CodeExecutionGateway` (`503` offline on WSL2 cgroup v2; `FakeCodeExecutionGateway` tests), `63` verified DSA problems (`315` tests across `21` topics), Monaco Playground + drafts, consent-gated AI Mentor/Debugger/Generator (`unverified_draft`), isolated `:memory:` SQLite SQL Sandbox (`12` challenges, authorizer + timeout), `11`-algorithm Visualizer, `13` Placement Tracks, Timed Mock Assessments + AI-lock, Adaptive Recommender -> Roadmap & Analytics; `ruff`, `mypy`, `46` `pytest`, `tsc`, `eslint`, `13` `vitest`, `next build` (`23` routes), live Gemini (`verify_phase5_live.py`) & live browser E2E passed | `adapters/execution/`, `modules/coding/`, `/coding`, `/api/v1/coding/*` |
-| **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |
+| **Phase 6** | **6A:** Schema, Privacy Defaults, 310-Question Bank & Rubrics | 🟡 **6A Done (6B Next)** | Migration `0013_phase6a_interviews`, `verify_interview_catalog.py` (`31` cats / `9` personas / `310` questions), `ruff`, `mypy`, `pytest` (`4/4`) passed | `modules/interviews/`, `/api/v1/interviews/{categories,personas,questions}` |
 | **Phase 7** | Career Twin, Assistant, Dashboard & Gamification | ⚪ Pending | Twin simulation math, Assistant RAG tools, Recharts & XP tests | Modules 9, 10 + Career Twin, Assistant |
 | **Phase 8** | Security Hardening, E2E Suite, Observability & Deploy | ⚪ Pending | Playwright E2E, axe accessibility, `pip-audit`, deploy configs | Full platform release readiness |
 

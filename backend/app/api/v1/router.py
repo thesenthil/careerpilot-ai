@@ -11,6 +11,7 @@ from app.api.v1 import (
     copilot,
     github,
     health,
+    interviews,
     jobs,
     profiles,
     resources,
@@ -39,3 +40,4 @@ api_router.include_router(roadmap.router)
 api_router.include_router(resources.resources_router)
 api_router.include_router(resources.projects_router)
 api_router.include_router(coding.router)
+api_router.include_router(interviews.router)

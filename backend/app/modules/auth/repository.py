@@ -48,6 +48,11 @@ class AuthRepository:
         default_consents = [
             ConsentRecord(user_id=user.id, consent_type="voice_audio_recording", granted=False),
             ConsentRecord(user_id=user.id, consent_type="github_analysis", granted=False),
+            ConsentRecord(user_id=user.id, consent_type="interview_memory", granted=False),
+            ConsentRecord(user_id=user.id, consent_type="microphone_speech", granted=False),
+            ConsentRecord(
+                user_id=user.id, consent_type="external_speech_provider", granted=False
+            ),
             ConsentRecord(user_id=user.id, consent_type="ai_processing", granted=True),
         ]
         self._session.add_all(default_consents)
