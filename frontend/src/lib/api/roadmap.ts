@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiDownload, apiRequest, type BinaryDownloadResult } from "./client";
 import type { LearningMode } from "./skills";
 
 export type TaskStatus =
@@ -132,6 +132,42 @@ export interface ProjectRecommendation {
   created_at: string;
 }
 
+export interface AdaptationRecommendation {
+  roadmap_id: string;
+  needs_adaptation: boolean;
+  reasons: string[];
+  proposed_changes: string[];
+  completed_tasks_preserved: number;
+  missed_or_overdue_tasks: number;
+  challenging_tasks: number;
+  suggested_daily_minutes: number;
+  approval_required: boolean;
+}
+
+export interface ProgressEvent {
+  id: string;
+  roadmap_id: string | null;
+  task_id: string | null;
+  event_type: string;
+  minutes_logged: number;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ProgressSummary {
+  total_roadmaps: number;
+  active_roadmaps: number;
+  total_tasks: number;
+  completed_tasks: number;
+  in_progress_tasks: number;
+  skipped_tasks: number;
+  needs_revision_tasks: number;
+  completion_percentage: number;
+  total_logged_minutes: number;
+  recent_events: ProgressEvent[];
+  progress_disclaimer: string;
+}
+
 export const roadmapApi = {
   async list(): Promise<LearningRoadmapSummary[]> {
     return apiRequest<LearningRoadmapSummary[]>("/api/v1/roadmaps");
@@ -203,6 +239,34 @@ export const roadmapApi = {
 
   async remove(id: string): Promise<void> {
     await apiRequest<void>(`/api/v1/roadmaps/${id}`, { method: "DELETE" });
+  },
+
+  async checkAdaptation(id: string): Promise<AdaptationRecommendation> {
+    return apiRequest<AdaptationRecommendation>(`/api/v1/roadmaps/${id}/adaptation-check`);
+  },
+
+  async applyAdaptation(
+    id: string,
+    payload: {
+      approved: boolean;
+      daily_minutes?: number;
+      weekly_days?: number;
+      skill_gap_report_id?: string;
+      reason?: string;
+    }
+  ): Promise<LearningRoadmapDetail> {
+    return apiRequest<LearningRoadmapDetail>(`/api/v1/roadmaps/${id}/adapt`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async exportMarkdown(id: string): Promise<BinaryDownloadResult> {
+    return apiDownload(`/api/v1/roadmaps/${id}/export`, "careerpilot-roadmap.md", "GET");
+  },
+
+  async progressSummary(): Promise<ProgressSummary> {
+    return apiRequest<ProgressSummary>("/api/v1/roadmaps/progress/summary");
   },
 
   // --- Resources & Projects ---

@@ -29,7 +29,15 @@ Delivered in full across `8f8aed9` → `7a0aea3`: Manual & SSRF-safe URL JD impo
 
 ---
 
-## 3. Phase 4 Planned Foundations (Preparing Phase 5 & Phase 7 Reuse)
+## 3. Phase 4 Delivery Audit & Reusable Foundations
 
-- Reusable Normalized Skill Taxonomy & Alias Engine (`core` / `learning` module) prepared for Phase 5 Coding Assessment & Phase 6 Interview Memory tags.
-- Reusable Study / Progress Event Interfaces prepared cleanly without premature Phase 7 full XP/badge gamification.
+Delivered in full across `95d85d5` → `phase-4g-complete`:
+- **GitHub Portfolio Intelligence & Reviewer:** Public profile & bounded repository inspector (`GitHubClient`), prompt-injection scrubbing & PAT redaction, 9-category portfolio rubric, 4-tier evidence citations, and explicit-approval Master Profile import (`0` unapproved skill/bullet claims).
+- **Hybrid Skill Gap Analyzer & Taxonomy:** 9-category canonical skill taxonomy & alias resolver (`backend/app/modules/skills/taxonomy.py`) + PostgreSQL `pgvector` HNSW index, 5 evidence states, prerequisite DAG, multi-JD frequency weighting, formula transparency (`0.65 * coverage + 0.20 * verified_ratio + 0.15 * semantic`), and Recharts/Tree views.
+- **Personalized Adaptive Learning Roadmap & Resource/Project Engine:** Budget-constrained prerequisite scheduler across 6 learning modes, 14 curated free learning resources (including NPTEL/SWAYAM), SSRF-safe broken-link reporting, AI original project recommendations, approval-gated adaptive schedule updates preserving completed work (`v1 -> v2`), Markdown export, and server-side activity logging.
+
+| Item | Delivery Status | Priority | Rationale / Plan |
+|---|---|---|---|
+| **Private GitHub Repo OAuth Sync** | Intentionally Excluded | Low | Private repos are explicitly blocked (`403`) until/unless user grants explicit OAuth scope in a future opt-in integration. |
+| **External Course Completion Webhooks (LTI)** | Out of Scope | Low | Self-paced task/resource completion is tracked internally and explicitly marked as non-mastery effort only; Phase 5 Coding & Phase 6 Mock Interviews verify actual competence. |
+| **Shared Taxonomy & Progress Events** | Complete | High | Ready for direct reuse by Phase 5 Coding Interview Prep, Phase 6 Interview Memory tags, and Phase 7 Career Twin / Gamification. |

@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-02  
-> **Current Phase:** Phase 4G — Adaptive Roadmap Engine, Live Verification & Hardening (In Progress on `feature/phase-4-skill-gap-learning-roadmap` · 4A–4F Complete)  
-> **Status:** 🟢 Phase 3 Complete (`7a0aea3`) · 🟢 4A–4F Complete (`/github`, `/skills`, `/roadmap` workspaces verified) · Building **4G Adaptive Engine & Verification**
+> **Current Phase:** Phase 4 Complete (`phase-4g-complete` on `feature/phase-4-skill-gap-learning-roadmap`)  
+> **Status:** 🟢 Phase 1–4 Complete (`0011_phase4d_roadmap`, GitHub Portfolio Analyzer, Hybrid Skill Gap Analyzer, Curated Resources, Original Project Ideas & Adaptive Learning Roadmap verified end-to-end) · Awaiting **Phase 5 Approval**
 
 ---
 
@@ -20,7 +20,7 @@
 | **Phase 2F** | Hybrid ATS Resume Analyzer | 🟢 **Complete** | Migration `0005` on PostgreSQL, deterministic 10-category scoring + evidence citations + optional consent-gated Gemini review + safe apply & before/after compare (`16/16` backend tests pass) | `modules/ats/`, `/ats` workspace |
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
 | **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟢 **Complete** | **3A–3G Verified:** `0008_phase3e_copilot`, live discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` HNSW + `all-MiniLM-L6-v2`, Gemini JD Decoder & Copilot (6 formats + Truth Guard + PDF/DOCX), Kanban/Table Tracker + CSV safety, `31/31` backend pytest, `7/7` frontend vitest, `22/22` Next.js build routes, live browser E2E passed | `jobs/`, `applications/`, `copilot-studio.tsx` |
-| **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟡 **In Progress** | **4A–4F Complete** (`/github`, `/skills`, `/roadmap` interactive workspaces, Recharts radar & skill tree views, resource library & project explorer verified via `tsc`, `eslint`, `vitest`, `next build`); building **4G Adaptive Roadmap Engine & Verification** | `/github`, `/skills`, `/roadmap` |
+| **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟢 **Complete** | `ruff`, `mypy`, `37` backend tests (`test_github_analyzer.py`, `test_github_portfolio_review.py`, `test_skill_gaps.py`, `test_roadmap_engine.py`, `test_resources_projects.py`, `test_roadmap_adaptation.py`), `tsc`, `eslint`, `vitest` (`10` tests), `next build` (`23` routes), live GitHub + Gemini + pgvector (`verify_phase4_live.py`), and Playwright browser E2E passed | `/github`, `/skills`, `/roadmap`, `/api/v1/github/*`, `/skills/*`, `/roadmaps/*`, `/resources/*`, `/projects/*` |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | ⚪ Pending | Monaco editor, Judge0 sandbox adapter tests, AI hints | Module 8 |
 | **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |
 | **Phase 7** | Career Twin, Assistant, Dashboard & Gamification | ⚪ Pending | Twin simulation math, Assistant RAG tools, Recharts & XP tests | Modules 9, 10 + Career Twin, Assistant |
@@ -64,7 +64,21 @@
 
 ---
 
-## 5. Architectural Decision Log (ADR)
+## 5. Phase 4 Verification Record (4A–4G)
+
+- **Database & Migrations:** PostgreSQL 16 (`pgvector`) & Redis 7 healthy; Alembic migrations `0009_phase4a_github` (`github_connections`, `github_repositories`, `portfolio_reports`), `0010_phase4c_skills` (`skill_taxonomy_nodes` w/ HNSW `Vector(384)` index, `skill_gap_reports`, `skill_gap_items`), and `0011_phase4d_roadmap` (`learning_roadmaps`, `roadmap_versions`, `roadmap_milestones`, `learning_tasks`, `learning_resources`, `resource_bookmarks`, `project_recommendations`, `learning_progress_events`) applied cleanly at `0011_phase4d_roadmap (head)`.
+- **Backend (`backend/`):** `ruff check .` (0 errors), `mypy --config-file pyproject.toml app` (0 issues across 100 source files), full `pytest -v` (**37/37 passed** cleanly offline/mocked across Phases 1–4 including IDOR isolation, private-repo blocks, secret/PAT scrubbing, consent gating, prerequisite DAG ordering `linux < docker < kubernetes`, time-budget fitting, SSRF-safe curated links, and user-approved adaptive roadmap versioning + Markdown export).
+- **Frontend (`frontend/`):** `tsc --noEmit` (0 errors), `eslint src` (0 errors, 0 warnings), `vitest run` (**10/10 tests across 6 files** including navigation/theme toggle + Phase 4 client modules), `next build` (**23/23 routes compiled cleanly**).
+- **Controlled Live Verification (`backend/scripts/verify_phase4_live.py`):**
+  - Ran inside a rolled-back PostgreSQL transaction with HuggingFace cache on `D:\careerpilot-ai\backend\data\models`.
+  - Verified local `SentenceTransformer("all-MiniLM-L6-v2")` 384-dim embeddings + PostgreSQL `pgvector` `<=>` query (`cosine_similarity = 1.0`).
+  - Verified public GitHub REST inspection (`octocat/Hello-World`, 1 repo inspected cleanly) and 3 free-tier `gemini-3.5-flash-lite` AI calls (`github_portfolio_review` 695 tokens, `skill_gap_insights` 610 tokens, `roadmap_refine` 302 tokens; `paid_services_active: false`).
+- **Live Browser E2E (`http://localhost:3000`):**
+  - Verified full synthetic user flow (`Taylor Synthetic`, cleaned up from DB afterward) across `/register` -> `/settings` -> `/profile` -> `/jobs` (live immediate refresh after creating jobs) -> `/github` (public `octocat/Hello-World` analysis, AI Portfolio Reviewer `16/100` + explicit non-employer disclaimer, explicit-approval single-repo import into Master Profile) -> `/skills` (`23/100`, formula transparency, unclipped Recharts Radar & Tier 1–3 Skill Tree) -> `/roadmap` (30d `v1` plan, completing task, `Check Adaptive Updates` + explicit approval `v2` preserving completed tasks, `.md` export, saving free resources, generating original project brief + attaching milestones, `Progress & Versions` activity log) -> Dark/Light mode switching (via deterministic React `ThemeProvider`) & `390x844` mobile layout with **0 console errors** and **0 authenticated `>= 400` / `5xx` errors**.
+
+---
+
+## 6. Architectural Decision Log (ADR)
 
 | ID | Date | Decision | Rationale |
 |---|---|---|---|
@@ -77,3 +91,5 @@
 | **ADR-007** | 2026-12-01 | **Modular Voice Pipeline First + Live API Adapter** | `VAD -> STT -> Adaptive Engine -> LLM -> TTS` guarantees transcript fidelity, adaptive difficulty injection, and multi-provider portability. |
 | **ADR-008** | 2026-12-01 | **Clean-Room Original Implementation** | Respects `All Rights Reserved` (`ai-interviewer`) and `AGPL-3.0` (`dossier`, `oasis-platform`) licenses; zero external source code copied. |
 | **ADR-009** | 2026-12-01 | **Portable SQLAlchemy Column Types (`JSONType`, `StringListType`)** | Maps to native `JSONB`/`TEXT[]` on PostgreSQL and `JSON` on SQLite so fast offline tests run without weakening PostgreSQL production schema. |
+| **ADR-010** | 2026-12-02 | **Explicit-Approval Evidence Import & Non-Silent Roadmap Adaptation** | AI/GitHub project & skill detections and adaptive schedule refreshes surface as explicit preview diffs requiring candidate approval (`approved=true`) before mutating Master Profiles or active study roadmaps. |
+| **ADR-011** | 2026-12-02 | **Deterministic React Context `ThemeProvider`** | Replaces third-party `<script>`-injecting theme wrappers with a zero-hydration-mismatch React 19 `ThemeContext` + `localStorage` + `html.classList` state so Dark/Light switching is synchronous and deterministic across App Router navigations. |

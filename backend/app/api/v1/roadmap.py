@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.gateway import AIGateway
@@ -14,11 +14,14 @@ from app.core.db import get_db_session
 from app.core.security import get_current_user
 from app.modules.auth.models import User
 from app.modules.roadmap.schemas import (
+    AdaptationRecommendationOut,
+    ApplyAdaptationRequest,
     LearningRoadmapDetailOut,
     LearningRoadmapSummaryOut,
     LearningTaskCreateRequest,
     LearningTaskOut,
     LearningTaskUpdateRequest,
+    ProgressSummaryOut,
     RoadmapCreateRequest,
     RoadmapRegenerateRequest,
     RoadmapUpdateRequest,
@@ -55,6 +58,16 @@ async def create_roadmap(
         user_id=current_user.id, payload=payload, gateway=gateway
     )
     return LearningRoadmapDetailOut.model_validate(rm)
+
+
+@router.get("/progress/summary", response_model=ProgressSummaryOut)
+async def get_learning_progress_summary(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ProgressSummaryOut:
+    """Aggregate self-paced study completion, logged minutes, and recent progress events."""
+    return await RoadmapService(session, settings).get_progress_summary(user_id=current_user.id)
 
 
 @router.get("/{roadmap_id}", response_model=LearningRoadmapDetailOut)
@@ -97,6 +110,53 @@ async def regenerate_roadmap(
         user_id=current_user.id, roadmap_id=roadmap_id, payload=payload, gateway=gateway
     )
     return LearningRoadmapDetailOut.model_validate(rm)
+
+
+@router.get("/{roadmap_id}/adaptation-check", response_model=AdaptationRecommendationOut)
+async def check_roadmap_adaptation(
+    roadmap_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AdaptationRecommendationOut:
+    """Evaluate overdue/challenging tasks and newer gap/GitHub signals for adaptation."""
+    return await RoadmapService(session, settings).check_adaptation(
+        user_id=current_user.id, roadmap_id=roadmap_id
+    )
+
+
+@router.post("/{roadmap_id}/adapt", response_model=LearningRoadmapDetailOut)
+async def apply_roadmap_adaptation(
+    roadmap_id: uuid.UUID,
+    payload: ApplyAdaptationRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
+) -> LearningRoadmapDetailOut:
+    """Apply user-approved schedule adaptation, preserving completed tasks cleanly."""
+    rm = await RoadmapService(session, settings).apply_adaptation(
+        user_id=current_user.id, roadmap_id=roadmap_id, payload=payload, gateway=gateway
+    )
+    return LearningRoadmapDetailOut.model_validate(rm)
+
+
+@router.get("/{roadmap_id}/export")
+async def export_roadmap_markdown(
+    roadmap_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Response:
+    """Download portable Markdown study plan checklist."""
+    filename, md = await RoadmapService(session, settings).export_roadmap_markdown(
+        user_id=current_user.id, roadmap_id=roadmap_id
+    )
+    return Response(
+        content=md.encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post(

@@ -5,6 +5,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   Flag,
   FolderKanban,
@@ -13,6 +14,7 @@ import {
   Pause,
   Play,
   RefreshCw,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -28,10 +30,12 @@ import { ApiError } from "@/lib/api/client";
 import { profilesApi } from "@/lib/api/profiles";
 import {
   roadmapApi,
+  type AdaptationRecommendation,
   type LearningResource,
   type LearningRoadmapDetail,
   type LearningRoadmapSummary,
   type LearningTask,
+  type ProgressSummary,
   type ProjectRecommendation,
   type TaskStatus,
 } from "@/lib/api/roadmap";
@@ -64,6 +68,8 @@ export default function RoadmapPage() {
   const [gapReports, setGapReports] = useState<SkillGapReport[]>([]);
   const [roadmaps, setRoadmaps] = useState<LearningRoadmapSummary[]>([]);
   const [activeRoadmap, setActiveRoadmap] = useState<LearningRoadmapDetail | null>(null);
+  const [adaptCheck, setAdaptCheck] = useState<AdaptationRecommendation | null>(null);
+  const [progressSummary, setProgressSummary] = useState<ProgressSummary | null>(null);
 
   const [resources, setResources] = useState<LearningResource[]>([]);
   const [resSearch, setResSearch] = useState("");
@@ -92,8 +98,9 @@ export default function RoadmapPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadRoadmapDetail = useCallback(async (id: string) => {
-    const detail = await roadmapApi.get(id);
+    const [detail, summary] = await Promise.all([roadmapApi.get(id), roadmapApi.progressSummary()]);
     setActiveRoadmap(detail);
+    setProgressSummary(summary);
   }, []);
 
   useEffect(() => {
@@ -102,17 +109,19 @@ export default function RoadmapPage() {
 
     async function init() {
       try {
-        const [profs, gaps, rms, resList, projList] = await Promise.all([
+        const [profs, gaps, rms, resList, projList, progSum] = await Promise.all([
           profilesApi.list(),
           skillsApi.listReports(),
           roadmapApi.list(),
           roadmapApi.listResources(),
           roadmapApi.listProjects(),
+          roadmapApi.progressSummary(),
         ]);
         setGapReports(gaps);
         setRoadmaps(rms);
         setResources(resList);
         setProjects(projList);
+        setProgressSummary(progSum);
 
         const primary = profs.find((p) => p.is_default) ?? profs[0];
         if (primary) setSelectedProfileId(primary.id);
@@ -207,6 +216,66 @@ export default function RoadmapPage() {
     const updated = await roadmapApi.update(activeRoadmap.id, { status: nextStatus });
     setActiveRoadmap(updated);
     setMessage(`Roadmap ${nextStatus}.`);
+  }
+
+  async function handleCheckAdaptation() {
+    if (!activeRoadmap) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const rec = await roadmapApi.checkAdaptation(activeRoadmap.id);
+      setAdaptCheck(rec);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not check adaptive status.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleApproveAdaptation() {
+    if (!activeRoadmap || !adaptCheck) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await roadmapApi.applyAdaptation(activeRoadmap.id, {
+        approved: true,
+        daily_minutes: adaptCheck.suggested_daily_minutes,
+        reason: "User-approved adaptive schedule refresh preserving completed tasks",
+      });
+      setActiveRoadmap(updated);
+      setAdaptCheck(null);
+      setRoadmaps(await roadmapApi.list());
+      setProgressSummary(await roadmapApi.progressSummary());
+      setMessage(
+        `Applied approved adaptation (v${updated.current_version_number}), preserving ${adaptCheck.completed_tasks_preserved} completed task(s).`
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to apply roadmap adaptation.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleExportMarkdown() {
+    if (!activeRoadmap) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { blob, filename } = await roadmapApi.exportMarkdown(activeRoadmap.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setMessage(`Exported portable Markdown plan (${filename}).`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not export Markdown plan.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleRecommendProject() {
@@ -560,7 +629,7 @@ export default function RoadmapPage() {
                 </Badge>
                 <Badge tone="blue">v{activeRoadmap.current_version_number}</Badge>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => void handleTogglePause()}>
                   {activeRoadmap.status === "paused" ? (
                     <>
@@ -575,6 +644,12 @@ export default function RoadmapPage() {
                 <Button size="sm" variant="secondary" onClick={() => void handleRegenerate()} disabled={busy}>
                   <RefreshCw className="h-3.5 w-3.5" /> Regenerate
                 </Button>
+                <Button size="sm" variant="secondary" onClick={() => void handleCheckAdaptation()} disabled={busy}>
+                  <SlidersHorizontal className="h-3.5 w-3.5" /> Check Adaptive Updates
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => void handleExportMarkdown()} disabled={busy}>
+                  <Download className="h-3.5 w-3.5" /> Export Plan (.md)
+                </Button>
               </div>
             </div>
             <p className="text-zinc-700 dark:text-zinc-300">{activeRoadmap.schedule_fit_summary}</p>
@@ -582,6 +657,51 @@ export default function RoadmapPage() {
               {activeRoadmap.progress_disclaimer}
             </p>
           </Card>
+
+          {adaptCheck && (
+            <Card className="border-violet-500/40 bg-violet-500/5 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-sm">Adaptive Schedule Recommendation</CardTitle>
+                  <Badge tone={adaptCheck.needs_adaptation ? "amber" : "emerald"}>
+                    {adaptCheck.needs_adaptation ? "Adjustment Suggested" : "On Track"}
+                  </Badge>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => void handleApproveAdaptation()} disabled={busy}>
+                    Approve &amp; Apply Adaptation
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAdaptCheck(null)}>
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+              <p className="text-zinc-600 dark:text-zinc-400">
+                Completed tasks preserved: <strong>{adaptCheck.completed_tasks_preserved}</strong> ·
+                Overdue/Skipped: <strong>{adaptCheck.missed_or_overdue_tasks}</strong> · Challenging:{" "}
+                <strong>{adaptCheck.challenging_tasks}</strong> · Suggested pace:{" "}
+                <strong>{adaptCheck.suggested_daily_minutes} mins/day</strong>
+              </p>
+              <div className="grid gap-2 md:grid-cols-2">
+                <div>
+                  <p className="font-semibold text-zinc-500">Detected Signals:</p>
+                  <ul className="space-y-0.5">
+                    {adaptCheck.reasons.map((r, i) => (
+                      <li key={i}>• {r}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="font-semibold text-zinc-500">Proposed Changes (Approval Required):</p>
+                  <ul className="space-y-0.5">
+                    {adaptCheck.proposed_changes.map((c, i) => (
+                      <li key={i}>• {c}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </Card>
+          )}
 
           <div className="space-y-3">
             {activeRoadmap.milestones.map((ms) => (
@@ -901,7 +1021,11 @@ export default function RoadmapPage() {
             <p className="text-2xl font-bold text-violet-600 dark:text-violet-400">
               {stats.pct}% ({stats.completed}/{stats.total} tasks)
             </p>
-            <p className="text-zinc-500">Total Logged Study Minutes: {stats.loggedMins}m</p>
+            <p className="text-zinc-500">
+              Active Roadmap Logged Minutes: {stats.loggedMins}m
+              {progressSummary &&
+                ` · All Roadmaps: ${progressSummary.completed_tasks}/${progressSummary.total_tasks} tasks (${progressSummary.total_logged_minutes}m)`}
+            </p>
             <p className="text-[11px] text-amber-600 dark:text-amber-400">
               {activeRoadmap.progress_disclaimer}
             </p>
@@ -921,6 +1045,26 @@ export default function RoadmapPage() {
               </div>
             ))}
           </Card>
+
+          {progressSummary && progressSummary.recent_events.length > 0 && (
+            <Card className="space-y-2 text-xs md:col-span-2">
+              <CardTitle>Recent Learning Activity Log</CardTitle>
+              <div className="grid gap-1.5 md:grid-cols-2">
+                {progressSummary.recent_events.slice(0, 8).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="flex items-center justify-between rounded-lg border border-zinc-200 px-3 py-1.5 dark:border-[#2A2A35]"
+                  >
+                    <span>
+                      <strong className="uppercase">{ev.event_type.replaceAll("_", " ")}</strong>
+                      {ev.minutes_logged > 0 ? ` · ${ev.minutes_logged}m` : ""}
+                    </span>
+                    <span className="text-zinc-400">{ev.created_at.slice(0, 16).replace("T", " ")}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
       )}
     </div>

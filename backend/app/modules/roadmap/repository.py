@@ -118,6 +118,10 @@ class RoadmapRepository:
         )
         return list((await self._session.scalars(stmt)).all())
 
+    async def list_user_tasks(self, user_id: uuid.UUID) -> list[LearningTask]:
+        stmt = select(LearningTask).where(LearningTask.user_id == user_id)
+        return list((await self._session.scalars(stmt)).all())
+
     # --- Learning Resources & Bookmarks (4E) ---
 
     async def list_resources(self) -> list[LearningResource]:

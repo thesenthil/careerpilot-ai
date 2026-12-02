@@ -139,3 +139,21 @@
 - **Jobs Discovery & Decoder (`/api/v1/jobs/*`):** `/jobs/connectors`, `/jobs/discover`, `/jobs/ingest-discovered`, `/jobs/import-url`, `/jobs/{id}/decode`, `/jobs/{id}/match`, `/jobs/recommendations`, `/jobs/compare`, `/jobs/{id}/save`
 - **AI Application Copilot (`/api/v1/copilot/*`):** `/copilot/generate` (6 formats + Truth Guard + consent gating), `/copilot/documents`, `/copilot/documents/{id}`, `/copilot/documents/{id}/versions`, `/copilot/documents/{id}/export?format=pdf|docx`
 - **Smart Application Tracker (`/api/v1/applications/*`):** `/applications`, `/applications/analytics`, `/applications/export.csv` (formula-injection safe), `/applications/{id}`, `/applications/{id}/status`
+
+---
+
+## 10. Verified Implemented Endpoints Added in Phase 4
+
+- **GitHub Portfolio Intelligence (`/api/v1/github/*`):**
+  - `POST /api/v1/github/analyze`, `GET /api/v1/github/connections`, `GET /api/v1/github/connections/{id}`, `POST /api/v1/github/connections/{id}/refresh`, `DELETE /api/v1/github/connections/{id}`
+  - `POST /api/v1/github/connections/{id}/portfolio-report`, `GET /api/v1/github/reports`, `GET /api/v1/github/reports/{report_id}`, `POST /api/v1/github/reports/{report_id}/import-to-profile` (explicit approval only)
+- **Skill Taxonomy & Hybrid Gap Analyzer (`/api/v1/skills/*`):**
+  - `GET /api/v1/skills/taxonomy`, `POST /api/v1/skills/gap-analysis`, `GET /api/v1/skills/gap-reports`, `GET /api/v1/skills/gap-reports/{report_id}`, `DELETE /api/v1/skills/gap-reports/{report_id}`
+- **Adaptive Personalized Learning Roadmap (`/api/v1/roadmaps/*`):**
+  - `GET /api/v1/roadmaps`, `POST /api/v1/roadmaps`, `GET /api/v1/roadmaps/progress/summary`
+  - `GET /api/v1/roadmaps/{id}`, `PATCH /api/v1/roadmaps/{id}`, `DELETE /api/v1/roadmaps/{id}`
+  - `POST /api/v1/roadmaps/{id}/regenerate`, `GET /api/v1/roadmaps/{id}/adaptation-check`, `POST /api/v1/roadmaps/{id}/adapt`, `GET /api/v1/roadmaps/{id}/export`
+  - `POST /api/v1/roadmaps/{id}/tasks`, `PATCH /api/v1/roadmaps/{id}/tasks/{task_id}`
+- **Curated Free Learning Resources & Project Ideas (`/api/v1/resources/*`, `/api/v1/projects/*`):**
+  - `GET /api/v1/resources`, `PUT /api/v1/resources/{id}/bookmark`, `POST /api/v1/resources/{id}/report-broken`
+  - `GET /api/v1/projects`, `POST /api/v1/projects/recommend`, `POST /api/v1/projects/{id}/add-to-roadmap`

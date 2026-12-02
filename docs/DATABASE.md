@@ -140,6 +140,11 @@ erDiagram
   - `knowledge_documents`: `id`, `title`, `domain` (`interview_prep`, `system_design`, `dsa`, `career_strategy`), `topic_tags` (`TEXT[]`), `source_label`, `created_at`.
   - `knowledge_chunks`: `id`, `document_id` (FK CASCADE), `chunk_index`, `topic_tags` (`TEXT[]`), `content` (`TEXT`), `embedding` (`VECTOR(384)`).
 
+### 2.8 Phase 4 Tables (`0009`–`0011`)
+- **`github_connections`**, **`github_repositories`**, **`portfolio_reports`** (`0009_phase4a_github`): Public GitHub profile snapshots, bounded repository stack/architecture/hygiene evidence, and portfolio readiness evaluations with 4-tier evidence citations.
+- **`skill_taxonomy_nodes`**, **`skill_gap_reports`**, **`skill_gap_items`** (`0010_phase4c_skills`): Normalized 9-category skill taxonomy with prerequisites/aliases + HNSW `VECTOR(384)` index (`ix_skill_taxonomy_nodes_embedding_hnsw`), transparent readiness reports, and prioritized gap items.
+- **`learning_roadmaps`**, **`roadmap_versions`**, **`roadmap_milestones`**, **`learning_tasks`**, **`learning_resources`**, **`resource_bookmarks`**, **`project_recommendations`**, **`learning_progress_events`** (`0011_phase4d_roadmap`): Prerequisite-ordered multi-mode study plans, preserved-progress version history, curated free resources (including NPTEL/SWAYAM), original scoped project briefs, and user study activity audit trail.
+
 ---
 
 ## 3. Indexing & Migration Strategy

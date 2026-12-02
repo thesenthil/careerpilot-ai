@@ -12,6 +12,7 @@ from app.ai.schemas import RoadmapRefinementAI
 from app.core.config import Settings
 from app.core.exceptions import AppError, NotFoundError
 from app.modules.auth.repository import AuthRepository
+from app.modules.github.repository import GitHubRepositoryStore
 from app.modules.profile.repository import ProfileRepository
 from app.modules.roadmap.models import (
     LearningProgressEvent,
@@ -23,14 +24,24 @@ from app.modules.roadmap.models import (
 from app.modules.roadmap.planner import generate_deterministic_roadmap
 from app.modules.roadmap.repository import RoadmapRepository
 from app.modules.roadmap.schemas import (
+    PROGRESS_DISCLAIMER,
+    AdaptationRecommendationOut,
+    ApplyAdaptationRequest,
     LearningTaskCreateRequest,
     LearningTaskUpdateRequest,
+    ProgressEventOut,
+    ProgressSummaryOut,
     RoadmapCreateRequest,
     RoadmapRegenerateRequest,
     RoadmapUpdateRequest,
 )
 from app.modules.skills.models import SkillGapReport
 from app.modules.skills.repository import SkillsRepository
+from app.modules.skills.taxonomy import normalize_skill_to_taxonomy
+
+
+def _as_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
 class RoadmapService:
@@ -42,6 +53,7 @@ class RoadmapService:
         self._repo = RoadmapRepository(session)
         self._profile_repo = ProfileRepository(session)
         self._skills_repo = SkillsRepository(session)
+        self._github_repo = GitHubRepositoryStore(session)
         self._auth_repo = AuthRepository(session)
 
     async def list_roadmaps(self, *, user_id: uuid.UUID) -> list[LearningRoadmap]:
@@ -482,3 +494,261 @@ class RoadmapService:
     async def delete_roadmap(self, *, user_id: uuid.UUID, roadmap_id: uuid.UUID) -> None:
         rm = await self.get_roadmap(user_id=user_id, roadmap_id=roadmap_id)
         await self._repo.delete_roadmap(rm)
+
+    async def check_adaptation(
+        self, *, user_id: uuid.UUID, roadmap_id: uuid.UUID
+    ) -> AdaptationRecommendationOut:
+        """Inspect pace, missed/challenging tasks, new gaps, profile & GitHub signals."""
+        rm = await self.get_roadmap(user_id=user_id, roadmap_id=roadmap_id)
+        today_iso = datetime.now(UTC).date().isoformat()
+        completed = [t for t in rm.tasks if t.status == "completed"]
+        skipped_or_revision = [t for t in rm.tasks if t.status in {"skipped", "needs_revision"}]
+        overdue = [
+            t for t in rm.tasks if t.status == "not_started" and t.scheduled_date < today_iso
+        ]
+        challenging = [t for t in rm.tasks if t.difficulty_feedback == "challenging"]
+
+        reasons: list[str] = []
+        proposed_changes: list[str] = []
+        suggested_daily = rm.daily_minutes
+
+        if overdue or skipped_or_revision:
+            reasons.append(
+                f"{len(overdue)} overdue and {len(skipped_or_revision)} skipped/revision task(s) "
+                "need rescheduling from today forward."
+            )
+            proposed_changes.append(
+                f"Preserve {len(completed)} completed task(s) and redistribute remaining topics "
+                "into fresh future dates."
+            )
+            if len(overdue) >= 3:
+                suggested_daily = max(30, int(rm.daily_minutes * 0.85))
+                proposed_changes.append(
+                    f"Lower daily target from {rm.daily_minutes}m to {suggested_daily}m "
+                    "for recovery."
+                )
+
+        if challenging:
+            reasons.append(
+                f"{len(challenging)} task(s) marked challenging — additional consolidation helps."
+            )
+            if len(challenging) >= 2 and suggested_daily >= 45:
+                suggested_daily = max(30, min(suggested_daily, rm.daily_minutes - 15))
+            proposed_changes.append(
+                "Add focused practice buffer and pace challenging prerequisites more gradually."
+            )
+
+        planned_slugs = {t.skill_slug for t in rm.tasks}
+        gap_reports = await self._skills_repo.list_reports(user_id)
+        if gap_reports:
+            latest_gap = gap_reports[0]
+            uncovered_gaps = [
+                item.canonical_slug
+                for item in latest_gap.items
+                if item.evidence_status in {"missing", "partially_matched"}
+                and item.canonical_slug not in planned_slugs
+            ]
+            if (rm.skill_gap_report_id != latest_gap.id and uncovered_gaps) or (
+                _as_utc(latest_gap.created_at) > _as_utc(rm.created_at) and uncovered_gaps
+            ):
+                reasons.append(
+                    f"New skill gaps detected from '{latest_gap.target_role}': "
+                    f"{', '.join(uncovered_gaps[:4])}."
+                )
+                proposed_changes.append(
+                    f"Align milestones with latest Skill Gap Report ({latest_gap.target_role})."
+                )
+
+        incomplete_slugs = {t.skill_slug for t in rm.tasks if t.status != "completed"}
+        verified_repo_slugs: set[str] = set()
+        for conn in await self._github_repo.list_connections(user_id):
+            if _as_utc(conn.last_synced_at) > _as_utc(rm.created_at):
+                for repo in conn.repositories:
+                    for vals in (repo.detected_stack_json or {}).values():
+                        for raw in vals:
+                            node = normalize_skill_to_taxonomy(raw)
+                            if node and node.slug in incomplete_slugs:
+                                verified_repo_slugs.add(node.slug)
+        if verified_repo_slugs:
+            reasons.append(
+                "New GitHub repository evidence found for scheduled skills: "
+                f"{', '.join(sorted(verified_repo_slugs)[:4])}."
+            )
+            proposed_changes.append(
+                "Reprioritize topics already backed by public repository commits."
+            )
+
+        if rm.profile_id:
+            prof = await self._profile_repo.get_profile(user_id=user_id, profile_id=rm.profile_id)
+            if prof and _as_utc(prof.updated_at) > _as_utc(rm.created_at):
+                reasons.append(
+                    "Linked Master Profile was updated since this roadmap was generated."
+                )
+                proposed_changes.append(
+                    "Re-sync milestones with updated profile skills & preferences."
+                )
+
+        needs_adaptation = bool(reasons)
+        if not reasons:
+            reasons = ["Current study pace and target skill coverage look aligned."]
+            proposed_changes = [
+                "No automatic changes needed; continue completing your scheduled study blocks."
+            ]
+
+        return AdaptationRecommendationOut(
+            roadmap_id=rm.id,
+            needs_adaptation=needs_adaptation,
+            reasons=reasons,
+            proposed_changes=proposed_changes,
+            completed_tasks_preserved=len(completed),
+            missed_or_overdue_tasks=len(overdue) + len(skipped_or_revision),
+            challenging_tasks=len(challenging),
+            suggested_daily_minutes=suggested_daily,
+            approval_required=True,
+        )
+
+    async def apply_adaptation(
+        self,
+        *,
+        user_id: uuid.UUID,
+        roadmap_id: uuid.UUID,
+        payload: ApplyAdaptationRequest,
+        gateway: AIGateway | None = None,
+    ) -> LearningRoadmap:
+        """Apply user-approved adaptive roadmap regeneration preserving completed tasks."""
+        if not payload.approved:
+            raise AppError(
+                status_code=400,
+                title="Approval Required",
+                detail="Explicit user approval is required before adapting an active roadmap.",
+            )
+
+        rm = await self.get_roadmap(user_id=user_id, roadmap_id=roadmap_id)
+        rec = await self.check_adaptation(user_id=user_id, roadmap_id=roadmap_id)
+        gap_id = payload.skill_gap_report_id or rm.skill_gap_report_id
+        if payload.skill_gap_report_id is None:
+            reports = await self._skills_repo.list_reports(user_id)
+            if reports and _as_utc(reports[0].created_at) > _as_utc(rm.created_at):
+                gap_id = reports[0].id
+        if gap_id is not None:
+            rm.skill_gap_report_id = gap_id
+
+        next_daily = payload.daily_minutes or rec.suggested_daily_minutes
+        next_weekly = payload.weekly_days or rm.weekly_days
+        notes = list(rm.adaptation_notes_json or [])
+        notes.append(
+            {
+                "adapted_at": datetime.now(UTC).isoformat(),
+                "reason": payload.reason.strip(),
+                "detected_triggers": rec.reasons[:4],
+                "preserved_completed_tasks": rec.completed_tasks_preserved,
+                "applied_daily_minutes": next_daily,
+            }
+        )
+        rm.adaptation_notes_json = notes
+        await self._session.flush()
+
+        updated = await self.regenerate_roadmap(
+            user_id=user_id,
+            roadmap_id=rm.id,
+            payload=RoadmapRegenerateRequest(
+                daily_minutes=next_daily,
+                weekly_days=next_weekly,
+                skill_gap_report_id=gap_id,
+                change_reason=f"Adaptive update (approved): {payload.reason[:200]}",
+                use_ai=False,
+            ),
+            gateway=gateway,
+        )
+        await self._repo.log_event(
+            LearningProgressEvent(
+                user_id=user_id,
+                roadmap_id=updated.id,
+                event_type="roadmap_adapted",
+                minutes_logged=0,
+                metadata_json={
+                    "version": updated.current_version_number,
+                    "reason": payload.reason.strip()[:120],
+                    "preserved_completed": rec.completed_tasks_preserved,
+                },
+            )
+        )
+        await self._session.flush()
+        return await self.get_roadmap(user_id=user_id, roadmap_id=updated.id)
+
+    async def export_roadmap_markdown(
+        self, *, user_id: uuid.UUID, roadmap_id: uuid.UUID
+    ) -> tuple[str, str]:
+        """Generate clean portable Markdown checklist export for the user's roadmap."""
+        rm = await self.get_roadmap(user_id=user_id, roadmap_id=roadmap_id)
+        safe_slug = "".join(c if c.isalnum() or c in "-_" else "-" for c in rm.title.lower())[:48]
+        filename = f"{safe_slug or 'careerpilot-roadmap'}-v{rm.current_version_number}.md"
+
+        lines: list[str] = [
+            f"# {rm.title}",
+            "",
+            f"- **Target Role:** {rm.target_role}",
+            f"- **Learning Mode:** {rm.learning_mode}",
+            f"- **Schedule:** {rm.duration_days} days · {rm.daily_minutes} mins/day · "
+            f"{rm.weekly_days} days/week",
+            f"- **Version:** v{rm.current_version_number} ({rm.status})",
+            f"- **Note:** {PROGRESS_DISCLAIMER}",
+            "",
+            "## Study Fit Summary",
+            rm.schedule_fit_summary,
+            "",
+            "## Milestones",
+        ]
+        for ms in rm.milestones:
+            prereq = (
+                f" (Prerequisites: {', '.join(ms.prerequisite_skills)})"
+                if ms.prerequisite_skills
+                else ""
+            )
+            lines.append(
+                f"- **Phase {ms.phase_number} · Week {ms.week_number}: {ms.title}**{prereq}"
+            )
+            lines.append(f"  - {ms.objective} (~{ms.estimated_hours}h)")
+
+        lines.extend(["", "## Scheduled Study Checklist"])
+        for t in rm.tasks:
+            box = "x" if t.status == "completed" else " "
+            lines.append(
+                f"- [{box}] **{t.scheduled_date} (Week {t.week_number})** — {t.title} "
+                f"({t.estimated_minutes}m · `{t.status}`)"
+            )
+            for res in t.resources_json[:2]:
+                title = res.get("title", "Resource")
+                url = res.get("url", "")
+                if url:
+                    lines.append(f"  - Resource: [{title}]({url})")
+
+        return filename, "\n".join(lines) + "\n"
+
+    async def get_progress_summary(self, *, user_id: uuid.UUID) -> ProgressSummaryOut:
+        """Aggregate self-paced study progress metrics across all user roadmaps."""
+        roadmaps = await self._repo.list_roadmaps(user_id)
+        tasks = await self._repo.list_user_tasks(user_id)
+        events = await self._repo.list_progress_events(user_id)
+
+        completed = sum(1 for t in tasks if t.status == "completed")
+        in_progress = sum(1 for t in tasks if t.status == "in_progress")
+        skipped = sum(1 for t in tasks if t.status == "skipped")
+        needs_rev = sum(1 for t in tasks if t.status == "needs_revision")
+        total = len(tasks)
+        logged = sum(t.actual_minutes for t in tasks)
+        pct = round((completed / total) * 100) if total > 0 else 0
+
+        return ProgressSummaryOut(
+            total_roadmaps=len(roadmaps),
+            active_roadmaps=sum(1 for r in roadmaps if r.status == "active"),
+            total_tasks=total,
+            completed_tasks=completed,
+            in_progress_tasks=in_progress,
+            skipped_tasks=skipped,
+            needs_revision_tasks=needs_rev,
+            completion_percentage=pct,
+            total_logged_minutes=logged,
+            recent_events=[ProgressEventOut.model_validate(e) for e in events[:12]],
+            progress_disclaimer=PROGRESS_DISCLAIMER,
+        )

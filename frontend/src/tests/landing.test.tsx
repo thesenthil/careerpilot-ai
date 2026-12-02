@@ -1,10 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import LandingPage from "@/app/page";
-
-vi.mock("next-themes", () => ({
-  useTheme: () => ({ theme: "dark", setTheme: vi.fn() }),
-}));
 
 describe("LandingPage", () => {
   it("renders CareerPilot AI vision and all ten core modules", () => {

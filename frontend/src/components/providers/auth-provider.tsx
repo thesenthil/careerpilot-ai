@@ -5,10 +5,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/providers/theme-provider";
 import { authApi } from "@/lib/api/auth";
 import { getStoredAccessToken, setStoredAccessToken } from "@/lib/api/client";
 import type { PersonaType, User } from "@/lib/api/types";
@@ -33,6 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const { setTheme } = useTheme();
+  const setThemeRef = useRef(setTheme);
+  setThemeRef.current = setTheme;
 
   const loadUser = useCallback(async () => {
     const token = getStoredAccessToken();
@@ -44,8 +47,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await authApi.getMe();
       setUser(me);
-      if (me.theme_preference === "dark" || me.theme_preference === "light") {
-        setTheme(me.theme_preference);
+      let explicitSaved: string | null = null;
+      try {
+        explicitSaved = window.localStorage.getItem("careerpilot_theme");
+      } catch {
+        explicitSaved = null;
+      }
+      if (!explicitSaved && (me.theme_preference === "dark" || me.theme_preference === "light")) {
+        setThemeRef.current(me.theme_preference);
       }
     } catch {
       setStoredAccessToken(null);
@@ -53,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [setTheme]);
+  }, []);
 
   useEffect(() => {
     void loadUser();

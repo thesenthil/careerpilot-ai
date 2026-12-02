@@ -101,7 +101,9 @@ export default function GitHubAnalyzerPage() {
       });
       setConnections(await githubApi.listConnections());
       await loadConnectionDetail(detail.id);
-      setMessage(`Inspected ${detail.repositories.length} public repositorie(s) for @${detail.github_username}.`);
+      setMessage(
+        `Inspected ${detail.repositories.length} public ${detail.repositories.length === 1 ? "repository" : "repositories"} for @${detail.github_username}.`
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "GitHub inspection failed.");
     } finally {

@@ -20,12 +20,32 @@ export interface CategoryScoreDatum {
   score: number;
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  programming_language: "Languages",
+  backend_api: "Backend",
+  frontend_ui: "Frontend",
+  database: "Databases",
+  cloud_devops: "Cloud/Ops",
+  testing_quality: "Testing",
+  cs_fundamentals: "CS Core",
+  interview_competency: "Interview",
+  architecture: "Arch",
+  ai_ml: "AI / ML",
+  collaboration: "Teamwork",
+};
+
+function shortCategoryLabel(raw: string): string {
+  const key = raw.trim().toLowerCase().replaceAll(" ", "_");
+  return CATEGORY_LABELS[key] ?? raw;
+}
+
 export function SkillRadarBreakdownChart({ data }: { data: CategoryScoreDatum[] }) {
   if (data.length === 0) return null;
+  const formatted = data.map((d) => ({ ...d, category: shortCategoryLabel(d.category) }));
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart data={data} outerRadius="72%">
+        <RadarChart data={formatted} outerRadius="58%" margin={{ top: 12, right: 32, bottom: 12, left: 32 }}>
           <PolarGrid stroke="rgba(148,163,184,0.22)" />
           <PolarAngleAxis dataKey="category" tick={{ fontSize: 11, fill: "#94a3b8" }} />
           <PolarRadiusAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "#94a3b8" }} />

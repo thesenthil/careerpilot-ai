@@ -61,7 +61,7 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
 
 ## Documentation Index
 
-> **Current Phase:** Phase 3 Complete & Live Verified (`phase-3g-complete` on `feature/phase-3-job-matching-copilot`). Public job discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` + `all-MiniLM-L6-v2` matching, JD Decoder, AI Application Copilot (6 formats), and Smart Application Tracker (Kanban/Table + CSV export) are implemented and live verified. Ready for Phase 4 approval.
+> **Current Phase:** Phase 4 Complete & Live Verified (`phase-4g-complete` on `feature/phase-4-skill-gap-learning-roadmap`). Public GitHub Portfolio Intelligence & Reviewer, Hybrid Skill Gap Analyzer (`all-MiniLM-L6-v2` + `pgvector`), Personalized Adaptive Learning Roadmap Engine, Curated Free Learning Library (incl. NPTEL/SWAYAM), Original Project Recommendations, Markdown Export, and interactive Light/Dark workspaces (`/github`, `/skills`, `/roadmap`) are implemented and live verified. Ready for Phase 5 approval.
 
 ### Quickstart (Local Development)
 
@@ -81,9 +81,10 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
    npm run dev
    ```
 4. Open `http://localhost:3000` (API Swagger docs at `http://127.0.0.1:8000/docs`).
-5. *(Optional Live AI Check)* Add a free-tier Google AI Studio `GEMINI_API_KEY` inside `backend/.env` and run synthetic live verification:
+5. *(Optional Live AI & GitHub Check)* Add a free-tier Google AI Studio `GEMINI_API_KEY` (and optional `GITHUB_API_TOKEN` for higher GitHub REST quotas) inside `backend/.env` and run synthetic live verification:
    ```powershell
    backend\.venv\Scripts\python.exe backend\scripts\verify_live_ai.py
+   backend\.venv\Scripts\python.exe backend\scripts\verify_phase4_live.py
    ```
 
 | Document | Contents |

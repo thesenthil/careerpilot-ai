@@ -14,6 +14,7 @@
 | **PII Leakage in Logs & Telemetry** | Structured JSON logs (`structlog`) record `trace_id`, hashed/UUID `user_id`, route, latency, and token usage—**never** resume text, cover letters, passwords, API keys, or transcripts. |
 | **Secret Exposure** | API keys stored solely in server environment variables (or encrypted with envelope AES-GCM if user-supplied BYOK is enabled later), never sent to Next.js client bundles. |
 | **Abuse & Cost Runaway** | Redis sliding-window rate limits per user/IP on AI, PDF export, GitHub sync, and Judge0 endpoints. |
+| **Public GitHub & Curated Resource Safety** | Private GitHub repos refused (`403`), zero execution/pip/npm install of inspected repos, `gh[pousr]_`/`github_pat_` token redaction, explicit-approval profile import, and SSRF validation (`validate_safe_public_url`) across imported resource/job links. |
 
 ---
 

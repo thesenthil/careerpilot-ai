@@ -60,10 +60,11 @@ pre,
 }
 
 .cp-glass {
-  background: linear-gradient(
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(
     135deg,
-    rgba(124, 58, 237, 0.1) 0%,
-    rgba(59, 130, 246, 0.08) 100%
+    rgba(124, 58, 237, 0.08) 0%,
+    rgba(59, 130, 246, 0.06) 100%
   );
   border: 1px solid rgba(124, 58, 237, 0.24);
 }

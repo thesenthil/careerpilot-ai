@@ -16,7 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -97,37 +97,43 @@ export default function JobsPage() {
     traceId?: string;
   } | null>(null);
 
-  const loadWorkspace = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [jobsList, profList, resList] = await Promise.all([
-        jobsApi.list(),
-        profilesApi.list(),
-        resumesApi.list(),
-      ]);
-      setSavedJobs(jobsList);
-      setProfiles(profList);
-      setResumes(resList);
-      if (profList.length > 0 && !selectedProfileId) setSelectedProfileId(profList[0].id);
-      if (resList.length > 0 && !selectedResumeId) setSelectedResumeId(resList[0].id);
-      if (jobsList.length > 0 && !activeJob) {
-        const detail = await jobsApi.get(jobsList[0].id);
-        setActiveJob(detail);
-      }
-    } catch (err) {
-      setFeedback({
-        variant: "error",
-        message: err instanceof ApiError ? err.message : "Failed to load jobs workspace.",
-        traceId: err instanceof ApiError ? err.traceId : undefined,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [activeJob, selectedProfileId, selectedResumeId]);
-
   useEffect(() => {
-    void loadWorkspace();
-  }, [loadWorkspace]);
+    let cancelled = false;
+    async function init() {
+      setLoading(true);
+      try {
+        const [jobsList, profList, resList] = await Promise.all([
+          jobsApi.list(),
+          profilesApi.list(),
+          resumesApi.list(),
+        ]);
+        if (cancelled) return;
+        setSavedJobs(jobsList);
+        setProfiles(profList);
+        setResumes(resList);
+        if (profList.length > 0) setSelectedProfileId(profList[0].id);
+        if (resList.length > 0) setSelectedResumeId(resList[0].id);
+        if (jobsList.length > 0) {
+          const detail = await jobsApi.get(jobsList[0].id);
+          if (!cancelled) setActiveJob(detail);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setFeedback({
+            variant: "error",
+            message: err instanceof ApiError ? err.message : "Failed to load jobs workspace.",
+            traceId: err instanceof ApiError ? err.traceId : undefined,
+          });
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void init();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function inspectJob(jobId: string, computeMatch = false) {
     setBusy(true);

@@ -16,6 +16,11 @@ RoadmapStatus = Literal["active", "paused", "completed"]
 TaskStatus = Literal["not_started", "in_progress", "completed", "skipped", "needs_revision"]
 DifficultyFeedback = Literal["", "easy", "balanced", "challenging"]
 
+PROGRESS_DISCLAIMER = (
+    "Task completion reflects self-paced study progress toward learning goals and does not "
+    "automatically constitute verified engineering competence."
+)
+
 
 class RoadmapCreateRequest(BaseModel):
     """Preferences for generating a personalized prerequisite-aware study plan."""
@@ -151,10 +156,7 @@ class LearningRoadmapDetailOut(LearningRoadmapSummaryOut):
     milestones: list[RoadmapMilestoneOut] = Field(default_factory=list)
     tasks: list[LearningTaskOut] = Field(default_factory=list)
     versions: list[RoadmapVersionOut] = Field(default_factory=list)
-    progress_disclaimer: str = (
-        "Task completion reflects self-paced study progress toward learning goals and does not "
-        "automatically constitute verified engineering competence."
-    )
+    progress_disclaimer: str = PROGRESS_DISCLAIMER
 
 
 class LearningResourceOut(BaseModel):
@@ -248,3 +250,29 @@ class ApplyAdaptationRequest(BaseModel):
     weekly_days: int | None = Field(default=None, ge=1, le=7)
     skill_gap_report_id: uuid.UUID | None = None
     reason: str = Field(default="User-approved adaptive schedule adjustment", max_length=240)
+
+
+class ProgressEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    roadmap_id: uuid.UUID | None
+    task_id: uuid.UUID | None
+    event_type: str
+    minutes_logged: int
+    metadata_json: dict[str, Any]
+    created_at: datetime
+
+
+class ProgressSummaryOut(BaseModel):
+    total_roadmaps: int
+    active_roadmaps: int
+    total_tasks: int
+    completed_tasks: int
+    in_progress_tasks: int
+    skipped_tasks: int
+    needs_revision_tasks: int
+    completion_percentage: int
+    total_logged_minutes: int
+    recent_events: list[ProgressEventOut] = Field(default_factory=list)
+    progress_disclaimer: str = PROGRESS_DISCLAIMER
