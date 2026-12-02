@@ -1,6 +1,6 @@
 # Development Backlog — CareerPilot AI
 
-> **Last Audited:** 2026-12-02 (Transition from Phase 3 `7a0aea3` to Phase 4)
+> **Last Audited:** 2026-12-02 (Completion of Phase 5 `phase-5g-complete`)
 
 This living document tracks partially implemented features, deferred enhancements, and non-blocking backlog items identified while comparing delivered functionality against phase specifications.
 
@@ -41,3 +41,17 @@ Delivered in full across `95d85d5` → `phase-4g-complete`:
 | **Private GitHub Repo OAuth Sync** | Intentionally Excluded | Low | Private repos are explicitly blocked (`403`) until/unless user grants explicit OAuth scope in a future opt-in integration. |
 | **External Course Completion Webhooks (LTI)** | Out of Scope | Low | Self-paced task/resource completion is tracked internally and explicitly marked as non-mastery effort only; Phase 5 Coding & Phase 6 Mock Interviews verify actual competence. |
 | **Shared Taxonomy & Progress Events** | Complete | High | Ready for direct reuse by Phase 5 Coding Interview Prep, Phase 6 Interview Memory tags, and Phase 7 Career Twin / Gamification. |
+
+---
+
+## 4. Phase 5 Delivery Audit & Operational Boundaries
+
+Delivered in full across `phase-5a-execution-gateway-db-complete` -> `phase-5g-complete`:
+- **Execution Boundary (`CodeExecutionGateway`):** Full 6-runtime (`python`, `javascript`, `typescript`, `java`, `cpp`, `c`) Judge0 CE adapter + worker-health telemetry + rate/size/concurrency limits. Disabled by default (`CODE_EXECUTION_ENABLED=false`) on Windows Docker Desktop WSL2 (`CgroupVersion=2`) because stock Judge0 `isolate` requires Linux cgroup v1 (`HTTP 503` surfaced honestly; zero host subprocess execution or fake outputs).
+- **Problem Library, Judging & AI Mentor:** 63 original verified problems across 21 topics (315 public/hidden tests), hidden-test redaction, Monaco Playground + drafts, 5-level AI Socratic Mentor/Debugger/Reviewer (with preview-only patches), and Unverified-First AI Problem Generator.
+- **SQL Sandbox, Visualizer, Placement, Assessments & Analytics:** Isolated read-only `:memory:` SQLite 3.50+ SQL Sandbox (12 challenges, strict `set_authorizer` + `set_progress_handler` timeout), zero-`eval` 11-algorithm Visualizer, 13 non-affiliated Placement Tracks, server-deadline Timed Mock Assessments with AI lock (`403`), Phase 4 Roadmap task linkage, and honest Coding Analytics.
+
+| Item | Delivery Status | Priority | Rationale / Plan |
+|---|---|---|---|
+| **Live Sandboxed Code Execution Worker (Judge0 CE / microVM)** | Adapter Ready / Worker Offline on WSL2 | Medium | Requires deploying Judge0 CE on a cgroup-v1 Linux VM / dedicated container host (see `docs/CODE_EXECUTION_ARCHITECTURE.md`) and setting `CODE_EXECUTION_ENABLED=true` + `JUDGE0_BASE_URL`. |
+| **Phase 6 Voice & Mock Interviews** | Pending | High | Authorized next milestone after explicit Phase 5 approval. |

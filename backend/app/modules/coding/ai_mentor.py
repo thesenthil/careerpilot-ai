@@ -527,17 +527,15 @@ class CodingMentorService:
             chosen_topic = "arrays"
 
         sys_prompt = (
-            "You design 100% original stdin/stdout DSA problems for CareerPilot AI. "
-            "Every test case MUST use plain deterministic stdin and stdout I/O "
-            "(not LeetCode class boilerplate). Include at least 2 public tests and 2 "
-            "hidden edge-case tests, Python reference code, and starter templates."
+            "You design concise original stdin/stdout DSA problems for CareerPilot AI. "
+            "Every test case MUST use plain deterministic stdin and stdout I/O. "
+            "Include 1-2 public tests, 2 hidden edge-case tests, a clean Python reference "
+            "solution, and concise python/javascript starters."
         )
         user_prompt = (
-            f"Topic slug: {chosen_topic}\n"
-            f"Difficulty: {payload.difficulty}\n"
-            f"Focus concept: {payload.focus_concept or chosen_topic}\n"
-            f"Target role context: {payload.target_role or 'Software Engineer'}\n"
-            "Generate a fresh original problem."
+            f"Topic: {chosen_topic} | Difficulty: {payload.difficulty} | "
+            f"Focus: {payload.focus_concept or chosen_topic} | "
+            f"Role: {payload.target_role or 'Software Engineer'}. Keep text concise."
         )
         res = await ai_gateway.generate_structured(
             session=self._session,
@@ -546,7 +544,7 @@ class CodingMentorService:
             system_prompt=sys_prompt,
             user_prompt=user_prompt,
             response_schema=GeneratedCodingProblemAI,
-            tier="reasoning",
+            tier="fast",
         )
         gen = res.data
         slug = f"ai-{chosen_topic}-{uuid.uuid4().hex[:8]}"
@@ -595,6 +593,10 @@ class CodingMentorService:
         )
         starter_map = {s.language: s.starter_code for s in gen.starters}
         starter_map.setdefault("python", "import sys\n\ndef solve() -> None:\n    pass\n")
+        starter_map.setdefault(
+            "javascript",
+            "const fs = require('fs');\nconst input = fs.readFileSync(0, 'utf8').trim();\n",
+        )
         for lang, code in starter_map.items():
             prob.starters.append(ProblemStarterCode(language=lang, starter_code=code))
 

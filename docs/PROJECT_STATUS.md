@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
 > **Last Updated:** 2026-12-02  
-> **Current Phase:** Phase 5G — Security Suite, Live Gemini Verification, Browser E2E & Release Docs (In Progress on `feature/phase-5-coding-interview-prep` · **5A–5F Complete**)  
-> **Status:** 🟢 Phase 1–4 Complete (`356332a`) · 🟢 **5A–5F Complete** (`63` DSA problems / `315` tests, Monaco Playground, AI Mentor/Debugger/Generator, SQL Sandbox, Visualizer, Placement Tracks, Mock Assessments, Adaptive Practice + Roadmap Integration & Analytics verified) · Running **5G Security, Live AI, Browser E2E & Docs**
+> **Current Phase:** Phase 5 Complete & Live Verified (`phase-5g-complete` on `feature/phase-5-coding-interview-prep` · Ready for Phase 6 Approval)  
+> **Status:** 🟢 Phases 1–5 Complete (`63` verified DSA problems across `21` topics / `315` tests, Monaco Playground, AI Mentor/Debugger/Generator, isolated `:memory:` SQLite SQL Sandbox, `11`-algorithm Visualizer, `13` Placement Tracks, Timed Mock Assessments, Adaptive Recommender -> Roadmap & Analytics + Security/Live AI/E2E verified; Judge0 worker honestly gated offline on WSL2 cgroup v2)
 
 ---
 
@@ -21,7 +21,7 @@
 | **Phase 2G** | Phase 2 Integration, Browser E2E & Docs | 🟢 **Complete** | Full stack verified: `16/16` backend tests (`ruff`, `mypy`), `5/5` frontend tests (`tsc`, `eslint`, `next build` 20 routes), PostgreSQL `0005`, live browser E2E, docs updated | Release readiness |
 | **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟢 **Complete** | **3A–3G Verified:** `0008_phase3e_copilot`, live discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` HNSW + `all-MiniLM-L6-v2`, Gemini JD Decoder & Copilot (6 formats + Truth Guard + PDF/DOCX), Kanban/Table Tracker + CSV safety, `31/31` backend pytest, `7/7` frontend vitest, `22/22` Next.js build routes, live browser E2E passed | `jobs/`, `applications/`, `copilot-studio.tsx` |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟢 **Complete** | `ruff`, `mypy`, `37` backend tests (`test_github_analyzer.py`, `test_github_portfolio_review.py`, `test_skill_gaps.py`, `test_roadmap_engine.py`, `test_resources_projects.py`, `test_roadmap_adaptation.py`), `tsc`, `eslint`, `vitest` (`10` tests), `next build` (`23` routes), live GitHub + Gemini + pgvector (`verify_phase4_live.py`), and Playwright browser E2E passed | `/github`, `/skills`, `/roadmap`, `/api/v1/github/*`, `/skills/*`, `/roadmaps/*`, `/resources/*`, `/projects/*` |
-| **Phase 5** | Coding Interview Prep + Judge0 Integration | 🟡 **In Progress** | **5A–5F Complete** (`0012_phase5a_coding`, `63` DSA problems / `315` tests, Monaco Playground, AI Mentor/Generator, `:memory:` SQLite SQL Sandbox, `11`-algo Visualizer, `13` Placement Tracks, Mock Assessments w/ server deadline & AI-lock, Adaptive Recommender -> Roadmap & Analytics verified across `ruff`, `mypy`, `pytest`, `tsc`, `eslint`, `vitest`, `next build`); running **5G Security, Live AI & E2E** | `adapters/execution/`, `modules/coding/`, `/coding`, `/api/v1/coding/*` |
+| **Phase 5** | Coding Interview Prep + Judge0 Integration | 🟢 **Complete** | `0012_phase5a_coding` (`20` tables), truthful `CodeExecutionGateway` (`503` offline on WSL2 cgroup v2; `FakeCodeExecutionGateway` tests), `63` verified DSA problems (`315` tests across `21` topics), Monaco Playground + drafts, consent-gated AI Mentor/Debugger/Generator (`unverified_draft`), isolated `:memory:` SQLite SQL Sandbox (`12` challenges, authorizer + timeout), `11`-algorithm Visualizer, `13` Placement Tracks, Timed Mock Assessments + AI-lock, Adaptive Recommender -> Roadmap & Analytics; `ruff`, `mypy`, `46` `pytest`, `tsc`, `eslint`, `13` `vitest`, `next build` (`23` routes), live Gemini (`verify_phase5_live.py`) & live browser E2E passed | `adapters/execution/`, `modules/coding/`, `/coding`, `/api/v1/coding/*` |
 | **Phase 6** | AI Interview Prep, Real-Time Voice, Memory & Replay | ⚪ Pending | WS/WebRTC audio pipeline tests, VAD/echo guards, Replay UI | Modules 4, 5 + Memory, Adaptive, Multilingual, Company Prep, Replay |
 | **Phase 7** | Career Twin, Assistant, Dashboard & Gamification | ⚪ Pending | Twin simulation math, Assistant RAG tools, Recharts & XP tests | Modules 9, 10 + Career Twin, Assistant |
 | **Phase 8** | Security Hardening, E2E Suite, Observability & Deploy | ⚪ Pending | Playwright E2E, axe accessibility, `pip-audit`, deploy configs | Full platform release readiness |
@@ -78,7 +78,18 @@
 
 ---
 
-## 6. Architectural Decision Log (ADR)
+## 6. Phase 5 Verification Record (5A–5G)
+
+- **Database & Migrations:** PostgreSQL 16 (`pgvector`) & Redis 7 healthy; Alembic migration `0012_phase5a_coding (head)` creates all 20 coding platform tables cleanly (`upgrade -> downgrade -> upgrade` verified) plus idempotent FastAPI `lifespan` & savepoint-protected seeding across `21` topics, `6` runtimes, `63` verified DSA problems (`315` public/hidden test cases), `12` SQL challenges, `13` placement tracks, and `3` timed assessments.
+- **Execution Worker Integrity (Windows WSL2 Cgroup Finding):** Docker Desktop runs `CgroupVersion=2`, whereas stock Judge0 CE `isolate` requires Linux cgroup v1 and `privileged: true`. `CODE_EXECUTION_ENABLED=false` stays disabled by default (`worker_reachable=false`, `HTTP 503` on `/run`, `/submit`, and `/verify` offline), with zero host `exec`/`eval`/subprocess execution and zero fake outputs.
+- **Backend (`backend/`):** `ruff check .` (0 errors), `mypy --config-file pyproject.toml app` (0 issues across 120 files), `pytest -v` (**46/46 passed** including `test_execution_gateway.py`, `test_coding_library_judging.py`, `test_coding_ai.py`, `test_coding_sql_placement.py`, `test_coding_assessments_adaptive.py`, and `test_coding_security.py`).
+- **Frontend (`frontend/`):** `tsc --noEmit` (0 errors), `eslint src` (0 errors, 0 warnings), `vitest run` (**13/13 tests across 7 files** including `AlgoVisualizer` step progression), `next build` (**23/23 routes built cleanly**).
+- **Controlled Live Verification (`backend/scripts/verify_phase5_live.py`):** Ran inside a rolled-back PostgreSQL transaction; confirmed `21` topics, `63` problems, `12` SQL challenges (passing valid query & blocking `DROP TABLE`), `13` placement tracks, `3` assessments, truthful offline worker status, and 3 free-tier `gemini-3.5-flash-lite` AI calls (`coding.hint` 452 tokens, `coding.debug` 802 tokens, `coding.generate_problem` 1316 tokens saving as `unverified_draft`).
+- **Live Browser E2E (`http://localhost:3000`):** Verified synthetic user (`Phase5 Browser Tester`, removed from Postgres afterward) across `/register` -> `/settings` -> `/coding`: Problem Library (`63` problems, topic filters), Monaco Playground (`Save` draft -> `200`, `Reveal Hint Level 1`, honest `503` on offline `Run Code`), AI Mentor (`Offline Curated Hint`, `Offline AST Check`, live Gemini `AI Hint Level 2/5`), SQL Sandbox (`SELECT` passed `Aarav`/`Diya`, `DROP TABLE` `security_blocked`), Algorithm Visualizer (`Dijkstra Shortest Path` step trace), Placement Tracks (`13` tracks, non-affiliation disclaimer, instant Q&A feedback), Mock Assessments (live timer + strict AI lock + finalize score), Coding Analytics (`0%` uninflated baseline, Recharts charts, heatmap, adaptive recommendations), Light/Dark toggle, and `390x844` mobile layout (`0` uncaught page errors; fixed concurrent cold-seeding `UniqueViolationError` via startup lifespan pre-seeding + `_SEED_LOCK` savepoints).
+
+---
+
+## 7. Architectural Decision Log (ADR)
 
 | ID | Date | Decision | Rationale |
 |---|---|---|---|
@@ -93,3 +104,5 @@
 | **ADR-009** | 2026-12-01 | **Portable SQLAlchemy Column Types (`JSONType`, `StringListType`)** | Maps to native `JSONB`/`TEXT[]` on PostgreSQL and `JSON` on SQLite so fast offline tests run without weakening PostgreSQL production schema. |
 | **ADR-010** | 2026-12-02 | **Explicit-Approval Evidence Import & Non-Silent Roadmap Adaptation** | AI/GitHub project & skill detections and adaptive schedule refreshes surface as explicit preview diffs requiring candidate approval (`approved=true`) before mutating Master Profiles or active study roadmaps. |
 | **ADR-011** | 2026-12-02 | **Deterministic React Context `ThemeProvider`** | Replaces third-party `<script>`-injecting theme wrappers with a zero-hydration-mismatch React 19 `ThemeContext` + `localStorage` + `html.classList` state so Dark/Light switching is synchronous and deterministic across App Router navigations. |
+| **ADR-012** | 2026-12-02 | **Truthful Fail-Closed `CodeExecutionGateway` over Host Subprocesses** | Unconnected cgroup-v2 hosts fail closed (`HTTP 503`) rather than executing untrusted candidate code via host `exec`/`subprocess` or simulating fake passing runs. |
+| **ADR-013** | 2026-12-02 | **Per-Request `:memory:` SQLite Read-Only Authorizer (`set_authorizer` + `set_progress_handler`)** | Executes learner SQL cleanly inside ephemeral isolated memory DBs completely decoupled from CareerPilot PostgreSQL, enforcing single-statement read-only `SELECT`/`WITH` allowlists and opcode timeout aborts. |

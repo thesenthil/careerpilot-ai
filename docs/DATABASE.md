@@ -145,6 +145,13 @@ erDiagram
 - **`skill_taxonomy_nodes`**, **`skill_gap_reports`**, **`skill_gap_items`** (`0010_phase4c_skills`): Normalized 9-category skill taxonomy with prerequisites/aliases + HNSW `VECTOR(384)` index (`ix_skill_taxonomy_nodes_embedding_hnsw`), transparent readiness reports, and prioritized gap items.
 - **`learning_roadmaps`**, **`roadmap_versions`**, **`roadmap_milestones`**, **`learning_tasks`**, **`learning_resources`**, **`resource_bookmarks`**, **`project_recommendations`**, **`learning_progress_events`** (`0011_phase4d_roadmap`): Prerequisite-ordered multi-mode study plans, preserved-progress version history, curated free resources (including NPTEL/SWAYAM), original scoped project briefs, and user study activity audit trail.
 
+### 2.9 Phase 5 Tables (`0012_phase5a_coding`)
+20 normalized coding platform tables created cleanly via reversible Alembic migration `0012_phase5a_coding`:
+- **Curriculum & Authoring:** `coding_topics` (21 DSA/CS categories), `coding_problems` (63 verified curated + user-scoped AI drafts with `verification_status` and `is_assessment_eligible`), `coding_problem_versions`, `language_runtimes` (6 runtimes), `problem_starter_code`, `problem_test_cases` (`is_hidden` & `is_edge_case` flags), `problem_reference_solutions`.
+- **Workspace, Judging & AI Mentor:** `coding_drafts`, `coding_submissions` (distinguishes `run_public`, `run_custom`, `submit_judge`), `execution_jobs`, `coding_hint_history`, `coding_review_reports` (with preview-only `suggested_patch` diffs).
+- **SQL Sandbox & Campus Placement:** `sql_challenges` (12 synthetic challenges evaluated in per-request `:memory:` SQLite), `practice_tracks` (13 non-affiliated educational tracks & role presets), `practice_questions`.
+- **Timed Assessments & Analytics:** `assessment_definitions`, `assessment_attempts` (server `expires_at`, `autosave_state_json`, `results_summary_json`), `assessment_submissions`, `topic_progress`, `coding_activity_events`.
+
 ---
 
 ## 3. Indexing & Migration Strategy

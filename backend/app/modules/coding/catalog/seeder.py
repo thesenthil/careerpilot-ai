@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.execution.gateway import DEFAULT_RUNTIME_SPECS
@@ -33,41 +36,57 @@ ALL_CURATED_PROBLEMS: tuple[ProblemSeedSpec, ...] = (
 )
 
 
+_SEED_LOCK = asyncio.Lock()
+
+
 async def ensure_coding_catalog_seeded(session: AsyncSession) -> None:
     """Seed topics, runtime registry, and 63 verified problems if absent."""
+    async with _SEED_LOCK:
+        await _ensure_coding_catalog_seeded_inner(session)
+
+
+async def _ensure_coding_catalog_seeded_inner(session: AsyncSession) -> None:
     existing_topic_count = int(
         (await session.scalar(select(func.count()).select_from(CodingTopic))) or 0
     )
     if existing_topic_count == 0:
-        for t in TOPIC_SPECS:
-            session.add(
-                CodingTopic(
-                    slug=t.slug,
-                    name=t.name,
-                    category=t.category,
-                    sort_order=t.sort_order,
-                    description=t.description,
-                )
-            )
-        await session.flush()
+        try:
+            async with session.begin_nested():
+                for t in TOPIC_SPECS:
+                    session.add(
+                        CodingTopic(
+                            slug=t.slug,
+                            name=t.name,
+                            category=t.category,
+                            sort_order=t.sort_order,
+                            description=t.description,
+                        )
+                    )
+                await session.flush()
+        except IntegrityError:
+            pass
 
     existing_rt_count = int(
         (await session.scalar(select(func.count()).select_from(LanguageRuntime))) or 0
     )
     if existing_rt_count == 0:
-        for r in DEFAULT_RUNTIME_SPECS:
-            session.add(
-                LanguageRuntime(
-                    language=r.language,
-                    display_name=r.display_name,
-                    monaco_language=r.monaco_language,
-                    judge0_language_id=r.judge0_language_id,
-                    version_label=r.version_label,
-                    is_enabled=True,
-                    is_verified=False,
-                )
-            )
-        await session.flush()
+        try:
+            async with session.begin_nested():
+                for r in DEFAULT_RUNTIME_SPECS:
+                    session.add(
+                        LanguageRuntime(
+                            language=r.language,
+                            display_name=r.display_name,
+                            monaco_language=r.monaco_language,
+                            judge0_language_id=r.judge0_language_id,
+                            version_label=r.version_label,
+                            is_enabled=True,
+                            is_verified=False,
+                        )
+                    )
+                await session.flush()
+        except IntegrityError:
+            pass
 
     existing_slugs = set(
         (

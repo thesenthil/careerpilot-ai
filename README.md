@@ -61,7 +61,7 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
 
 ## Documentation Index
 
-> **Current Phase:** Phase 4 Complete & Live Verified (`phase-4g-complete` on `feature/phase-4-skill-gap-learning-roadmap`). Public GitHub Portfolio Intelligence & Reviewer, Hybrid Skill Gap Analyzer (`all-MiniLM-L6-v2` + `pgvector`), Personalized Adaptive Learning Roadmap Engine, Curated Free Learning Library (incl. NPTEL/SWAYAM), Original Project Recommendations, Markdown Export, and interactive Light/Dark workspaces (`/github`, `/skills`, `/roadmap`) are implemented and live verified. Ready for Phase 5 approval.
+> **Current Phase:** Phase 5 Complete & Live Verified (`phase-5g-complete` on `feature/phase-5-coding-interview-prep`). 63 original verified DSA problems across 21 topics (315 tests), Monaco Playground & drafts, consent-gated AI Mentor/Debugger/Problem Generator (`unverified_draft` gated), isolated read-only `:memory:` SQLite SQL Sandbox (12 challenges), 11-algorithm Visualizer, 13 non-affiliated Campus Placement Tracks, server-enforced Timed Mock Assessments (AI locked in scored mode), Phase 4 Skill Gap + Roadmap integration, Coding Analytics, and truthful offline `CodeExecutionGateway` (requires cgroup-v1 Linux/microVM Judge0 worker for live code runs) are complete and verified. Ready for Phase 6 approval.
 
 ### Quickstart (Local Development)
 
@@ -85,6 +85,7 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
    ```powershell
    backend\.venv\Scripts\python.exe backend\scripts\verify_live_ai.py
    backend\.venv\Scripts\python.exe backend\scripts\verify_phase4_live.py
+   backend\.venv\Scripts\python.exe backend\scripts\verify_phase5_live.py
    ```
 
 | Document | Contents |

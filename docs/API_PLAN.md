@@ -157,3 +157,27 @@
 - **Curated Free Learning Resources & Project Ideas (`/api/v1/resources/*`, `/api/v1/projects/*`):**
   - `GET /api/v1/resources`, `PUT /api/v1/resources/{id}/bookmark`, `POST /api/v1/resources/{id}/report-broken`
   - `GET /api/v1/projects`, `POST /api/v1/projects/recommend`, `POST /api/v1/projects/{id}/add-to-roadmap`
+
+---
+
+## 11. Verified Implemented Endpoints Added in Phase 5
+
+- **Sandbox Health & Runtimes (`/api/v1/coding/*`):**
+  - `GET /api/v1/coding/runtimes`, `GET /api/v1/coding/worker-health` (truthfully reports `worker_reachable=false` on Windows WSL2 cgroup v2 when no Linux cgroup-v1 Judge0 worker is attached)
+- **DSA Problem Catalog, Drafts & Judging:**
+  - `GET /api/v1/coding/topics`, `GET /api/v1/coding/problems`, `GET /api/v1/coding/problems/{problem_id}` (strips `is_hidden=True` test inputs/outputs and reference solutions)
+  - `POST /api/v1/coding/problems/{problem_id}/reveal` (blocked with `403` during scored timed assessments)
+  - `PUT /api/v1/coding/problems/{problem_id}/draft`, `DELETE /api/v1/coding/problems/{problem_id}/draft`
+  - `POST /api/v1/coding/problems/{problem_id}/run`, `POST /api/v1/coding/problems/{problem_id}/submit` (returns honest `503` if execution worker offline)
+  - `GET /api/v1/coding/submissions`, `GET /api/v1/coding/submissions/{submission_id}`, `DELETE /api/v1/coding/submissions/{submission_id}`
+- **AI Coding Mentor, Debugger, Reviewer & Generator:**
+  - `GET /api/v1/coding/problems/{problem_id}/hints`, `POST /api/v1/coding/problems/{problem_id}/hints` (5 progressive levels; AI consent-gated, `<untrusted_code>` fenced, `403` when scored assessment locked)
+  - `GET /api/v1/coding/problems/{problem_id}/reviews`, `POST /api/v1/coding/problems/{problem_id}/review` (outputs estimated complexity & preview-only diff patch)
+  - `POST /api/v1/coding/problems/generate` (creates `unverified_draft` + `is_assessment_eligible=False`), `POST /api/v1/coding/problems/{problem_id}/verify`
+- **Isolated SQL Sandbox & Campus Placement Tracks:**
+  - `GET /api/v1/coding/sql/challenges`, `GET /api/v1/coding/sql/challenges/{challenge_id}`, `POST /api/v1/coding/sql/challenges/{challenge_id}/execute` (per-request `:memory:` SQLite read-only `set_authorizer` + `set_progress_handler` timeout), `POST /api/v1/coding/sql/challenges/{challenge_id}/reveal`
+  - `GET /api/v1/coding/placement/tracks`, `GET /api/v1/coding/placement/tracks/{track_slug}`, `POST /api/v1/coding/placement/tracks/{track_slug}/evaluate`
+- **Timed Mock Assessments, Adaptive Practice & Coding Analytics:**
+  - `GET /api/v1/coding/assessments`, `POST /api/v1/coding/assessments`, `POST /api/v1/coding/assessments/{assessment_id}/start`
+  - `GET /api/v1/coding/assessments/attempts`, `GET /api/v1/coding/assessments/attempts/{attempt_id}`, `PUT /api/v1/coding/assessments/attempts/{attempt_id}/autosave`, `POST /api/v1/coding/assessments/attempts/{attempt_id}/finalize`
+  - `GET /api/v1/coding/adaptive-recommendations`, `POST /api/v1/coding/adaptive-recommendations/add-to-roadmap`, `GET /api/v1/coding/analytics`

@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import CodingWorkspacePage from "@/app/(app)/coding/page";
+import { AlgoVisualizer } from "@/components/coding/algo-visualizer";
 import { codingApi } from "@/lib/api/coding";
 
 vi.mock("@monaco-editor/react", () => ({
@@ -19,6 +20,19 @@ describe("Coding Workspace (Phase 5C)", () => {
     expect(typeof codingApi.runCode).toBe("function");
     expect(typeof codingApi.submitSolution).toBe("function");
     expect(typeof codingApi.saveDraft).toBe("function");
+    expect(typeof codingApi.executeSql).toBe("function");
+    expect(typeof codingApi.listPlacementTracks).toBe("function");
+    expect(typeof codingApi.startAssessment).toBe("function");
+    expect(typeof codingApi.getAnalytics).toBe("function");
+  });
+
+  it("renders AlgoVisualizer cleanly and advances deterministic steps without eval", () => {
+    render(<AlgoVisualizer />);
+    expect(screen.getByText(/Deterministic Algorithm Visualizer/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dijkstra Shortest Path" }));
+    expect(screen.getByText(/Shortest Distances from A/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Step Forward/i }));
+    expect(screen.getByText(/Step 2/i)).toBeTruthy();
   });
 
   it("renders problem library and truthful offline sandbox banner", async () => {

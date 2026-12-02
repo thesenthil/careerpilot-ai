@@ -2,15 +2,38 @@
 
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
+from app.core.db import async_session_factory
 from app.core.exceptions import register_exception_handlers
 from app.core.telemetry import configure_logging, get_logger, trace_id_ctx
+from app.modules.coding.assessments_analytics import ensure_assessment_definitions_seeded
+from app.modules.coding.catalog.seeder import ensure_coding_catalog_seeded
+from app.modules.coding.placement import ensure_placement_tracks_seeded
+from app.modules.coding.sql_engine import ensure_sql_challenges_seeded
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Idempotently ensure Phase 5 coding catalogs are seeded before first live traffic."""
+    try:
+        async with async_session_factory() as sess:
+            await ensure_coding_catalog_seeded(sess)
+            await ensure_sql_challenges_seeded(sess)
+            await ensure_placement_tracks_seeded(sess)
+            await ensure_assessment_definitions_seeded(sess)
+            await sess.commit()
+    except SQLAlchemyError:
+        # Offline tests override get_db_session or seed on demand cleanly
+        pass
+    yield
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -25,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="CareerPilot AI — Modular Monolith API",
         docs_url="/docs",
         redoc_url="/redoc",
+        lifespan=_lifespan,
     )
 
     app.add_middleware(
