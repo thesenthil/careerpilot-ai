@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Alert({
@@ -8,13 +8,14 @@ export function Alert({
   traceId,
   className,
 }: {
-  variant?: "error" | "success";
+  variant?: "error" | "success" | "info";
   title?: string;
   message: string;
   traceId?: string;
   className?: string;
 }) {
   const isError = variant === "error";
+  const isInfo = variant === "info";
   return (
     <div
       role="alert"
@@ -22,12 +23,16 @@ export function Alert({
         "flex items-start gap-3 rounded-xl border p-3.5 text-sm",
         isError
           ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-          : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+          : isInfo
+            ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
         className
       )}
     >
       {isError ? (
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+      ) : isInfo ? (
+        <Info className="mt-0.5 h-4 w-4 shrink-0" />
       ) : (
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
       )}

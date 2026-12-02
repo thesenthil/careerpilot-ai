@@ -112,8 +112,8 @@ export const MODULE_NAV: NavItem[] = [
     href: "/coding",
     icon: Code2,
     moduleNumber: 8,
-    phase: "Phase 5",
-    description: "Monaco IDE, Judge0 sandboxed execution, and Socratic AI mentor.",
+    phase: "Live",
+    description: "63 DSA problems, Monaco IDE, SQL sandbox, AI mentor & mock assessments.",
   },
   {
     label: "AI Interview Prep",

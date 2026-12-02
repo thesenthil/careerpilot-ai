@@ -260,7 +260,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <Badge tone="violet">Phase 4 · GitHub, Gaps &amp; Roadmap</Badge>
+            <Badge tone="violet">Phase 5 · Coding Interview Prep</Badge>
             <span className="hidden text-xs text-zinc-500 sm:inline dark:text-zinc-400">
               Persona: <strong className="capitalize text-zinc-800 dark:text-zinc-200">{user.persona}</strong>
             </span>
