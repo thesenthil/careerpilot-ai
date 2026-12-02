@@ -236,4 +236,106 @@ export const codingApi = {
   async deleteSubmission(id: string): Promise<void> {
     await apiRequest<void>(`/api/v1/coding/submissions/${id}`, { method: "DELETE" });
   },
+
+  async listHints(problemId: string): Promise<CodingHint[]> {
+    return apiRequest<CodingHint[]>(`/api/v1/coding/problems/${problemId}/hints`);
+  },
+
+  async requestHint(
+    problemId: string,
+    payload: {
+      language: CodingLanguage;
+      hint_level: number;
+      source_code?: string;
+      use_ai?: boolean;
+      assessment_attempt_id?: string;
+    }
+  ): Promise<CodingHint> {
+    return apiRequest<CodingHint>(`/api/v1/coding/problems/${problemId}/hints`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async listReviews(problemId: string): Promise<CodingReview[]> {
+    return apiRequest<CodingReview[]>(`/api/v1/coding/problems/${problemId}/reviews`);
+  },
+
+  async requestReview(
+    problemId: string,
+    payload: {
+      review_kind: "debug" | "review";
+      language: CodingLanguage;
+      source_code: string;
+      submission_id?: string;
+      use_ai?: boolean;
+      assessment_attempt_id?: string;
+    }
+  ): Promise<CodingReview> {
+    return apiRequest<CodingReview>(`/api/v1/coding/problems/${problemId}/review`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async generateProblem(payload: {
+    topic_slug: string;
+    difficulty: "easy" | "medium" | "hard";
+    focus_concept?: string;
+    target_role?: string;
+  }): Promise<CodingProblemDetail> {
+    return apiRequest<CodingProblemDetail>("/api/v1/coding/problems/generate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async verifyProblem(problemId: string): Promise<VerifyProblemOut> {
+    return apiRequest<VerifyProblemOut>(`/api/v1/coding/problems/${problemId}/verify`, {
+      method: "POST",
+    });
+  },
 };
+
+export interface CodingHint {
+  id: string;
+  problem_id: string;
+  hint_level: number;
+  language: string;
+  hint_text: string;
+  generation_mode: string;
+  created_at: string;
+}
+
+export interface CodingReviewIssue {
+  severity: string;
+  title: string;
+  explanation: string;
+  line_hint: string;
+}
+
+export interface CodingReview {
+  id: string;
+  problem_id: string;
+  submission_id: string | null;
+  review_kind: string;
+  summary_md: string;
+  estimated_time_complexity: string;
+  estimated_space_complexity: string;
+  complexity_note: string;
+  issues: CodingReviewIssue[];
+  suggested_patch: string;
+  concepts_to_revise: string[];
+  generation_mode: string;
+  created_at: string;
+}
+
+export interface VerifyProblemOut {
+  problem_id: string;
+  verification_status: string;
+  is_assessment_eligible: boolean;
+  passed_tests: number;
+  total_tests: number;
+  worker_reachable: boolean;
+  message: string;
+}

@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   BookOpen,
+  Bug,
   CheckCircle2,
   Code2,
   Eye,
@@ -13,7 +14,9 @@ import {
   Search,
   Send,
   ShieldAlert,
+  Sparkles,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MonacoIDE } from "@/components/coding/monaco-ide";
@@ -26,18 +29,21 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/client";
 import {
   codingApi,
+  type CodingHint,
   type CodingLanguage,
   type CodingProblemDetail,
   type CodingProblemSummary,
+  type CodingReview,
   type CodingSubmission,
   type CodingTopic,
   type RevealSolutionOut,
   type RuntimeInfo,
+  type VerifyProblemOut,
   type WorkerHealth,
 } from "@/lib/api/coding";
 
 type CodingTab = "library" | "playground" | "submissions";
-type ConsoleTab = "public" | "custom" | "output";
+type ConsoleTab = "public" | "custom" | "output" | "mentor";
 
 export default function CodingWorkspacePage() {
   const [loading, setLoading] = useState(true);
@@ -70,6 +76,16 @@ export default function CodingWorkspacePage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Phase 5D AI Mentor, Debugger, Reviewer & Generator state
+  const [hintsHistory, setHintsHistory] = useState<CodingHint[]>([]);
+  const [reviewsHistory, setReviewsHistory] = useState<CodingReview[]>([]);
+  const [nextHintLevel, setNextHintLevel] = useState(1);
+  const [showGenerator, setShowGenerator] = useState(false);
+  const [genTopic, setGenTopic] = useState("arrays");
+  const [genDifficulty, setGenDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  const [genFocus, setGenFocus] = useState("");
+  const [verifyResult, setVerifyResult] = useState<VerifyProblemOut | null>(null);
+
   const applyProblemLanguageState = useCallback(
     (detail: CodingProblemDetail, lang: CodingLanguage) => {
       const saved = detail.drafts.find((d) => d.language === lang);
@@ -100,6 +116,14 @@ export default function CodingWorkspacePage() {
         setRevealedSolution(null);
         setConfirmReset(false);
         setLatestResult(null);
+        setVerifyResult(null);
+        const [hints, reviews] = await Promise.all([
+          codingApi.listHints(problemId),
+          codingApi.listReviews(problemId),
+        ]);
+        setHintsHistory(hints);
+        setReviewsHistory(reviews);
+        setNextHintLevel(Math.min(5, (hints[0]?.hint_level ?? 0) + 1));
         setTab("playground");
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "Could not load problem.");
@@ -314,6 +338,102 @@ export default function CodingWorkspacePage() {
     }
   }
 
+  async function handleRequestHint(useAi: boolean) {
+    if (!activeProblem) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const hint = await codingApi.requestHint(activeProblem.id, {
+        language,
+        hint_level: nextHintLevel,
+        source_code: sourceCode,
+        use_ai: useAi,
+      });
+      setHintsHistory((prev) => [hint, ...prev]);
+      setNextHintLevel((lvl) => Math.min(5, lvl + 1));
+      setConsoleTab("mentor");
+      setNotice(`Generated Level ${hint.hint_level} hint (${hint.generation_mode}).`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not generate hint.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRequestReview(kind: "debug" | "review", useAi: boolean) {
+    if (!activeProblem) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const rev = await codingApi.requestReview(activeProblem.id, {
+        review_kind: kind,
+        language,
+        source_code: sourceCode || " ",
+        submission_id: latestResult?.id,
+        use_ai: useAi,
+      });
+      setReviewsHistory((prev) => [rev, ...prev]);
+      setConsoleTab("mentor");
+      setNotice(`Completed ${kind} report (${rev.generation_mode}).`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not complete code review.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGenerateProblem() {
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await codingApi.generateProblem({
+        topic_slug: genTopic,
+        difficulty: genDifficulty,
+        focus_concept: genFocus,
+      });
+      setProblems((await codingApi.listProblems({ limit: 100 })).items);
+      setActiveProblem(created);
+      applyProblemLanguageState(created, language);
+      setHintsHistory([]);
+      setReviewsHistory([]);
+      setVerifyResult(null);
+      setShowGenerator(false);
+      setTab("playground");
+      setNotice(
+        `Generated "${created.title}" as unverified_draft (excluded from scored assessments until verified).`
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not generate AI problem.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleVerifyProblem() {
+    if (!activeProblem) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await codingApi.verifyProblem(activeProblem.id);
+      setVerifyResult(res);
+      setActiveProblem((prev) =>
+        prev
+          ? {
+              ...prev,
+              verification_status: res.verification_status,
+              is_assessment_eligible: res.is_assessment_eligible,
+            }
+          : prev
+      );
+      setProblems((await codingApi.listProblems({ limit: 100 })).items);
+      setNotice(res.message);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not verify problem.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -382,6 +502,68 @@ export default function CodingWorkspacePage() {
       {/* TAB 1: PROBLEM LIBRARY */}
       {tab === "library" && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-zinc-500">
+              Showing {filteredProblems.length} of {problems.length} problems across 21 DSA topics.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setShowGenerator((v) => !v)}
+            >
+              <Sparkles className="h-3.5 w-3.5" />{" "}
+              {showGenerator ? "Hide AI Problem Generator" : "AI Generate Practice Problem"}
+            </Button>
+          </div>
+
+          {showGenerator && (
+            <Card className="space-y-3 border-violet-500/30 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold">AI Original Problem Generator</p>
+                  <p className="text-[11px] text-zinc-500">
+                    New drafts start as <code>unverified_draft</code> and stay excluded from timed
+                    assessments until verified against sandbox tests.
+                  </p>
+                </div>
+                <Badge tone="amber">Consent-Gated · Unverified Until Tested</Badge>
+              </div>
+              <div className="grid gap-2 md:grid-cols-4">
+                <select
+                  value={genTopic}
+                  onChange={(e) => setGenTopic(e.target.value)}
+                  aria-label="Generator topic"
+                  className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-[#2A2A35] dark:bg-[#111116]"
+                >
+                  {topics.map((t) => (
+                    <option key={t.slug} value={t.slug}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={genDifficulty}
+                  onChange={(e) => setGenDifficulty(e.target.value as "easy" | "medium" | "hard")}
+                  aria-label="Generator difficulty"
+                  className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-[#2A2A35] dark:bg-[#111116]"
+                >
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+                <Input
+                  value={genFocus}
+                  onChange={(e) => setGenFocus(e.target.value)}
+                  placeholder="Optional concept (e.g. monotonic stack)"
+                  className="text-xs"
+                />
+                <Button size="sm" onClick={() => void handleGenerateProblem()} disabled={busy}>
+                  <Sparkles className="h-3.5 w-3.5" /> Generate Draft
+                </Button>
+              </div>
+            </Card>
+          )}
+
           <Card className="cp-glass space-y-3">
             <div className="grid gap-2 md:grid-cols-4">
               <div className="relative md:col-span-2">
@@ -501,7 +683,27 @@ export default function CodingWorkspacePage() {
                   >
                     {activeProblem.difficulty}
                   </Badge>
+                  {activeProblem.source_type === "ai_generated" && (
+                    <Badge tone={activeProblem.is_assessment_eligible ? "emerald" : "amber"}>
+                      {activeProblem.verification_status}
+                    </Badge>
+                  )}
                 </div>
+                {activeProblem.source_type === "ai_generated" && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleVerifyProblem()}
+                      disabled={busy}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Verify Problem Against Sandbox
+                    </Button>
+                    {verifyResult && (
+                      <span className="text-[11px] text-zinc-500">{verifyResult.message}</span>
+                    )}
+                  </div>
+                )}
                 <CardDescription className="text-[11px]">
                   v{activeProblem.current_version_number} · Target:{" "}
                   {activeProblem.expected_time_complexity} /{" "}
@@ -681,14 +883,15 @@ export default function CodingWorkspacePage() {
               />
             </Card>
 
-            {/* BOTTOM PANEL: Public Tests / Custom Input / Execution Results */}
+            {/* BOTTOM PANEL: Public Tests / Custom Input / Execution Results / AI Mentor */}
             <Card className="space-y-3 p-3 text-xs">
-              <div className="flex gap-2 border-b border-zinc-200 pb-2 dark:border-[#2A2A35]">
+              <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-[#2A2A35]">
                 {(
                   [
                     ["public", "Public Test Cases"],
                     ["custom", "Custom Stdin Runner"],
                     ["output", "Console & Verdict"],
+                    ["mentor", "AI Mentor & Debugger"],
                   ] as const
                 ).map(([cid, label]) => (
                   <button
@@ -773,6 +976,117 @@ export default function CodingWorkspacePage() {
                         </pre>
                       )}
                     </>
+                  )}
+                </div>
+              )}
+
+              {consoleTab === "mentor" && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleRequestHint(true)}
+                      disabled={busy}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" /> AI Hint (Level {nextHintLevel}/5)
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void handleRequestHint(false)}
+                      disabled={busy}
+                    >
+                      Offline Curated Hint
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleRequestReview("debug", true)}
+                      disabled={busy}
+                    >
+                      <Bug className="h-3.5 w-3.5" /> AI Debugger
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleRequestReview("review", true)}
+                      disabled={busy}
+                    >
+                      <Wrench className="h-3.5 w-3.5" /> AI Code Review
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void handleRequestReview("review", false)}
+                      disabled={busy}
+                    >
+                      Offline AST Check
+                    </Button>
+                  </div>
+
+                  {hintsHistory.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="font-semibold text-zinc-700 dark:text-zinc-300">
+                        Socratic Hint History
+                      </p>
+                      {hintsHistory.slice(0, 3).map((h) => (
+                        <div
+                          key={h.id}
+                          className="rounded-lg border border-violet-500/30 bg-violet-500/5 p-2 text-[11px]"
+                        >
+                          <div className="mb-0.5 flex items-center gap-2">
+                            <Badge tone="violet">Level {h.hint_level}</Badge>
+                            <Badge tone="neutral">{h.generation_mode}</Badge>
+                          </div>
+                          <p className="whitespace-pre-wrap">{h.hint_text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {reviewsHistory.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="font-semibold text-zinc-700 dark:text-zinc-300">
+                        Debugger &amp; Complexity Reviews
+                      </p>
+                      {reviewsHistory.slice(0, 2).map((r) => (
+                        <div
+                          key={r.id}
+                          className="space-y-1.5 rounded-lg border border-zinc-200 p-2.5 text-[11px] dark:border-[#2A2A35]"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge tone="blue">{r.review_kind}</Badge>
+                            <Badge tone="neutral">{r.generation_mode}</Badge>
+                            {r.estimated_time_complexity && (
+                              <Badge tone="amber">{r.estimated_time_complexity}</Badge>
+                            )}
+                          </div>
+                          <p>{r.summary_md}</p>
+                          {r.complexity_note && (
+                            <p className="text-zinc-500">{r.complexity_note}</p>
+                          )}
+                          {r.issues.map((iss, idx) => (
+                            <div
+                              key={idx}
+                              className="rounded bg-zinc-50 p-1.5 dark:bg-[#0D0D12]"
+                            >
+                              <strong>[{iss.severity}] {iss.title}:</strong> {iss.explanation}
+                            </div>
+                          ))}
+                          {r.suggested_patch && (
+                            <div className="space-y-1">
+                              <p className="font-semibold text-amber-600 dark:text-amber-400">
+                                Suggested Patch (Preview Only — Never Auto-Applied)
+                              </p>
+                              <pre className="overflow-x-auto rounded bg-zinc-900 p-2 text-zinc-100">
+                                {r.suggested_patch}
+                              </pre>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}

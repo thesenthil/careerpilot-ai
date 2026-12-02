@@ -169,3 +169,72 @@ class CodingSubmissionOut(BaseModel):
     compile_error: str
     summary_text: str = ""
     created_at: datetime
+
+
+class RequestHintPayload(BaseModel):
+    language: ExecutionLanguage = "python"
+    hint_level: int = Field(default=1, ge=1, le=5)
+    source_code: str = Field(default="", max_length=65_536)
+    use_ai: bool = True
+    assessment_attempt_id: uuid.UUID | None = None
+
+
+class CodingHintOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    problem_id: uuid.UUID
+    hint_level: int
+    language: str
+    hint_text: str
+    generation_mode: str
+    created_at: datetime
+
+
+class RequestReviewPayload(BaseModel):
+    review_kind: Literal["debug", "review"] = "review"
+    language: ExecutionLanguage = "python"
+    source_code: str = Field(min_length=1, max_length=65_536)
+    submission_id: uuid.UUID | None = None
+    use_ai: bool = True
+    assessment_attempt_id: uuid.UUID | None = None
+
+
+class CodingReviewIssueOut(BaseModel):
+    severity: str
+    title: str
+    explanation: str
+    line_hint: str = ""
+
+
+class CodingReviewOut(BaseModel):
+    id: uuid.UUID
+    problem_id: uuid.UUID
+    submission_id: uuid.UUID | None
+    review_kind: str
+    summary_md: str
+    estimated_time_complexity: str = ""
+    estimated_space_complexity: str = ""
+    complexity_note: str = ""
+    issues: list[CodingReviewIssueOut] = Field(default_factory=list)
+    suggested_patch: str
+    concepts_to_revise: list[str] = Field(default_factory=list)
+    generation_mode: str
+    created_at: datetime
+
+
+class GenerateProblemPayload(BaseModel):
+    topic_slug: str = Field(default="arrays", min_length=2, max_length=60)
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    focus_concept: str = Field(default="", max_length=120)
+    target_role: str = Field(default="", max_length=120)
+
+
+class VerifyProblemOut(BaseModel):
+    problem_id: uuid.UUID
+    verification_status: str
+    is_assessment_eligible: bool
+    passed_tests: int
+    total_tests: int
+    worker_reachable: bool
+    message: str

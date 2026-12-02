@@ -9,22 +9,30 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.execution import CodeExecutionGateway, Judge0ExecutionGateway
+from app.ai.gateway import AIGateway
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
 from app.core.security import get_current_user
 from app.modules.auth.models import User
+from app.modules.coding.ai_mentor import CodingMentorService
 from app.modules.coding.schemas import (
+    CodingHintOut,
     CodingProblemDetailOut,
+    CodingReviewOut,
     CodingSubmissionOut,
     CodingTopicOut,
     DraftOut,
+    GenerateProblemPayload,
     ProblemListOut,
+    RequestHintPayload,
+    RequestReviewPayload,
     RevealSolutionOut,
     RevealSolutionRequest,
     RunCodeRequest,
     RuntimeOut,
     SaveDraftRequest,
     SubmitSolutionRequest,
+    VerifyProblemOut,
     WorkerHealthOut,
 )
 from app.modules.coding.service import CodingService
@@ -37,6 +45,11 @@ def get_execution_gateway(
 ) -> CodeExecutionGateway:
     """Dependency-injectable CodeExecutionGateway scoped safely by settings."""
     return Judge0ExecutionGateway(settings)
+
+
+def get_ai_gateway(settings: Annotated[Settings, Depends(get_settings)]) -> AIGateway:
+    """Dependency-injectable AIGateway (overridden in offline tests)."""
+    return AIGateway(settings)
 
 
 @router.get("/runtimes", response_model=list[RuntimeOut])
@@ -227,4 +240,96 @@ async def delete_coding_submission(
 ) -> None:
     await CodingService(session, settings).delete_submission(
         user_id=current_user.id, submission_id=submission_id
+    )
+
+
+@router.get("/problems/{problem_id}/hints", response_model=list[CodingHintOut])
+async def list_problem_hints(
+    problem_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[CodingHintOut]:
+    return await CodingMentorService(session, settings).list_hints(
+        user_id=current_user.id, problem_id=problem_id
+    )
+
+
+@router.post("/problems/{problem_id}/hints", response_model=CodingHintOut)
+async def request_problem_hint(
+    problem_id: uuid.UUID,
+    payload: RequestHintPayload,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
+) -> CodingHintOut:
+    return await CodingMentorService(session, settings).request_hint(
+        user_id=current_user.id,
+        problem_id=problem_id,
+        payload=payload,
+        ai_gateway=ai_gateway,
+    )
+
+
+@router.get("/problems/{problem_id}/reviews", response_model=list[CodingReviewOut])
+async def list_problem_reviews(
+    problem_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[CodingReviewOut]:
+    return await CodingMentorService(session, settings).list_reviews(
+        user_id=current_user.id, problem_id=problem_id
+    )
+
+
+@router.post("/problems/{problem_id}/review", response_model=CodingReviewOut)
+async def request_problem_review(
+    problem_id: uuid.UUID,
+    payload: RequestReviewPayload,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
+) -> CodingReviewOut:
+    return await CodingMentorService(session, settings).request_review(
+        user_id=current_user.id,
+        problem_id=problem_id,
+        payload=payload,
+        ai_gateway=ai_gateway,
+    )
+
+
+@router.post(
+    "/problems/generate",
+    response_model=CodingProblemDetailOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def generate_coding_problem(
+    payload: GenerateProblemPayload,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_ai_gateway)],
+) -> CodingProblemDetailOut:
+    return await CodingMentorService(session, settings).generate_problem(
+        user_id=current_user.id,
+        payload=payload,
+        ai_gateway=ai_gateway,
+    )
+
+
+@router.post("/problems/{problem_id}/verify", response_model=VerifyProblemOut)
+async def verify_generated_problem(
+    problem_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    gateway: Annotated[CodeExecutionGateway, Depends(get_execution_gateway)],
+) -> VerifyProblemOut:
+    return await CodingMentorService(session, settings).verify_generated_problem(
+        user_id=current_user.id,
+        problem_id=problem_id,
+        gateway=gateway,
     )

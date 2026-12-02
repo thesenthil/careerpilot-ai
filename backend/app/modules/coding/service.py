@@ -226,20 +226,20 @@ class CodingService:
                 title="Confirmation Required",
                 detail="Explicit reveal confirmation is required in learning mode.",
             )
+        if await self._repo.has_locked_active_assessment_for_problem(
+            user_id=user_id,
+            problem_id=problem_id,
+            assessment_attempt_id=payload.assessment_attempt_id,
+        ):
+            raise ForbiddenError(
+                "Solution reveals are blocked during scored timed assessments."
+            )
         if payload.assessment_attempt_id is not None:
             attempt = await self._repo.get_assessment_attempt(
                 user_id=user_id, attempt_id=payload.assessment_attempt_id
             )
             if attempt is None:
                 raise NotFoundError("Assessment attempt not found.")
-            if attempt.status == "in_progress":
-                defn = await self._repo.get_assessment_definition(
-                    user_id=user_id, assessment_id=attempt.assessment_id
-                )
-                if defn is not None and not defn.allow_ai_hints:
-                    raise ForbiddenError(
-                        "Solution reveals are blocked during scored timed assessments."
-                    )
 
         prob = await self._repo.get_problem(user_id=user_id, problem_id=problem_id)
         if prob is None:

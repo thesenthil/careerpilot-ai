@@ -242,3 +242,73 @@ class ProjectRecommendationAI(BaseModel):
     testing_requirements: str = ""
     deployment_suggestion: str = ""
     interview_questions: list[str] = Field(default_factory=list)
+
+
+class CodingHintAI(BaseModel):
+    """Socratic coding hint at a progressive level without leaking hidden tests."""
+
+    hint_level: int = Field(ge=1, le=5)
+    hint_text: str = Field(min_length=10, max_length=1500)
+    guiding_question: str = Field(default="", max_length=400)
+    next_concept: str = Field(default="", max_length=120)
+
+
+class CodingReviewIssueAI(BaseModel):
+    """Single actionable issue identified during code review or debugging."""
+
+    severity: Literal["bug", "edge_case", "complexity", "style"]
+    title: str = Field(min_length=3, max_length=140)
+    explanation: str = Field(min_length=8, max_length=600)
+    line_hint: str = Field(default="", max_length=60)
+
+
+class CodingDebugReviewAI(BaseModel):
+    """AI debugger / complexity & readability review grounded in observed submission output."""
+
+    summary_md: str = Field(min_length=15, max_length=2500)
+    estimated_time_complexity: str = Field(min_length=2, max_length=80)
+    estimated_space_complexity: str = Field(min_length=2, max_length=80)
+    complexity_note: str = Field(
+        default="Estimated via static AI inspection; not an empirically timed proof.",
+        max_length=240,
+    )
+    issues: list[CodingReviewIssueAI] = Field(default_factory=list)
+    suggested_patch: str = Field(default="", max_length=4000)
+    concepts_to_revise: list[str] = Field(default_factory=list)
+
+
+class GeneratedStarterAI(BaseModel):
+    """Language starter stub returned by AI problem generator."""
+
+    language: Literal["python", "javascript", "typescript", "java", "cpp", "c"]
+    starter_code: str = Field(min_length=5, max_length=4000)
+
+
+class GeneratedTestCaseAI(BaseModel):
+    """Generated public/hidden test case payload."""
+
+    input_data: str = Field(min_length=1, max_length=2000)
+    expected_output: str = Field(min_length=1, max_length=2000)
+    is_hidden: bool = True
+    is_edge_case: bool = False
+    explanation: str = Field(default="", max_length=400)
+
+
+class GeneratedCodingProblemAI(BaseModel):
+    """Original AI-generated coding problem saved initially as unverified_draft."""
+
+    title: str = Field(min_length=4, max_length=180)
+    difficulty: Literal["easy", "medium", "hard"]
+    primary_topic_slug: str = Field(min_length=2, max_length=60)
+    topic_tags: list[str] = Field(default_factory=list)
+    statement_md: str = Field(min_length=30, max_length=5000)
+    input_format_md: str = Field(min_length=5, max_length=1000)
+    output_format_md: str = Field(min_length=5, max_length=1000)
+    constraints_md: str = Field(min_length=5, max_length=1000)
+    expected_time_complexity: str = Field(default="O(n)", max_length=80)
+    expected_space_complexity: str = Field(default="O(n)", max_length=80)
+    hints_level1_to_4: list[str] = Field(min_length=2, max_length=6)
+    editorial_md: str = Field(min_length=20, max_length=3000)
+    python_reference_code: str = Field(min_length=15, max_length=6000)
+    starters: list[GeneratedStarterAI] = Field(default_factory=list)
+    test_cases: list[GeneratedTestCaseAI] = Field(min_length=3, max_length=10)
