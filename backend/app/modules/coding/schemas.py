@@ -238,3 +238,101 @@ class VerifyProblemOut(BaseModel):
     total_tests: int
     worker_reachable: bool
     message: str
+
+
+class SQLChallengeSummaryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    slug: str
+    title: str
+    difficulty: str
+    category: str
+    dataset_key: str
+    sort_order: int
+
+
+class SQLChallengeDetailOut(BaseModel):
+    id: uuid.UUID
+    slug: str
+    title: str
+    difficulty: str
+    category: str
+    dataset_key: str
+    schema_sql: str
+    seed_preview_sql: str
+    prompt_md: str
+    expected_columns: list[str]
+    order_matters: bool
+    hint_text: str
+
+
+class SQLExecuteRequest(BaseModel):
+    query_sql: str = Field(min_length=1, max_length=8_192)
+
+
+class SQLExecuteOut(BaseModel):
+    challenge_id: uuid.UUID
+    status: Literal["passed", "wrong_result", "sql_error", "security_blocked", "query_timeout"]
+    passed: bool
+    columns: list[str] = Field(default_factory=list)
+    rows: list[list[Any]] = Field(default_factory=list)
+    row_count: int = 0
+    truncated: bool = False
+    runtime_ms: float = 0.0
+    feedback: str = ""
+
+
+class SQLRevealOut(BaseModel):
+    challenge_id: uuid.UUID
+    expected_query_sql: str
+    explanation_md: str
+
+
+class PracticeQuestionOut(BaseModel):
+    id: uuid.UUID
+    topic: str
+    question_type: str
+    difficulty: str
+    prompt_md: str
+    code_snippet: str
+    options: list[str]
+
+
+class PracticeTrackOut(BaseModel):
+    id: uuid.UUID
+    slug: str
+    title: str
+    track_type: str
+    description: str
+    disclaimer: str
+    question_count: int
+
+
+class PracticeTrackDetailOut(PracticeTrackOut):
+    questions: list[PracticeQuestionOut] = Field(default_factory=list)
+
+
+class PlacementAnswerItem(BaseModel):
+    question_id: uuid.UUID
+    selected_index: int = Field(ge=0, le=10)
+
+
+class PlacementEvaluateRequest(BaseModel):
+    answers: list[PlacementAnswerItem] = Field(min_length=1, max_length=100)
+
+
+class PlacementQuestionResultOut(BaseModel):
+    question_id: uuid.UUID
+    correct: bool
+    selected_index: int
+    correct_index: int
+    explanation_md: str
+
+
+class PlacementEvaluateOut(BaseModel):
+    track_slug: str
+    total_answered: int
+    correct_count: int
+    score_pct: float
+    results: list[PlacementQuestionResultOut]

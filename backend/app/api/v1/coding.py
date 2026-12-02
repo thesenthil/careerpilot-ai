@@ -15,6 +15,7 @@ from app.core.db import get_db_session
 from app.core.security import get_current_user
 from app.modules.auth.models import User
 from app.modules.coding.ai_mentor import CodingMentorService
+from app.modules.coding.placement import PlacementService
 from app.modules.coding.schemas import (
     CodingHintOut,
     CodingProblemDetailOut,
@@ -23,6 +24,10 @@ from app.modules.coding.schemas import (
     CodingTopicOut,
     DraftOut,
     GenerateProblemPayload,
+    PlacementEvaluateOut,
+    PlacementEvaluateRequest,
+    PracticeTrackDetailOut,
+    PracticeTrackOut,
     ProblemListOut,
     RequestHintPayload,
     RequestReviewPayload,
@@ -31,11 +36,17 @@ from app.modules.coding.schemas import (
     RunCodeRequest,
     RuntimeOut,
     SaveDraftRequest,
+    SQLChallengeDetailOut,
+    SQLChallengeSummaryOut,
+    SQLExecuteOut,
+    SQLExecuteRequest,
+    SQLRevealOut,
     SubmitSolutionRequest,
     VerifyProblemOut,
     WorkerHealthOut,
 )
 from app.modules.coding.service import CodingService
+from app.modules.coding.sql_engine import SQLPracticeService
 
 router = APIRouter(prefix="/coding", tags=["coding"])
 
@@ -332,4 +343,79 @@ async def verify_generated_problem(
         user_id=current_user.id,
         problem_id=problem_id,
         gateway=gateway,
+    )
+
+
+@router.get("/sql/challenges", response_model=list[SQLChallengeSummaryOut])
+async def list_sql_challenges(
+    _current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    category: Annotated[str | None, Query()] = None,
+) -> list[SQLChallengeSummaryOut]:
+    return await SQLPracticeService(session, settings).list_challenges(category=category)
+
+
+@router.get("/sql/challenges/{challenge_id}", response_model=SQLChallengeDetailOut)
+async def get_sql_challenge(
+    challenge_id: uuid.UUID,
+    _current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SQLChallengeDetailOut:
+    return await SQLPracticeService(session, settings).get_challenge(challenge_id=challenge_id)
+
+
+@router.post("/sql/challenges/{challenge_id}/execute", response_model=SQLExecuteOut)
+async def execute_sql_challenge(
+    challenge_id: uuid.UUID,
+    payload: SQLExecuteRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SQLExecuteOut:
+    return await SQLPracticeService(session, settings).execute_challenge(
+        user_id=current_user.id, challenge_id=challenge_id, query_sql=payload.query_sql
+    )
+
+
+@router.post("/sql/challenges/{challenge_id}/reveal", response_model=SQLRevealOut)
+async def reveal_sql_challenge_solution(
+    challenge_id: uuid.UUID,
+    _current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    confirm_reveal: Annotated[bool, Query()] = True,
+) -> SQLRevealOut:
+    return await SQLPracticeService(session, settings).reveal_solution(
+        challenge_id=challenge_id, confirm_reveal=confirm_reveal
+    )
+
+
+@router.get("/placement/tracks", response_model=list[PracticeTrackOut])
+async def list_placement_tracks(
+    _current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> list[PracticeTrackOut]:
+    return await PlacementService(session).list_tracks()
+
+
+@router.get("/placement/tracks/{track_slug}", response_model=PracticeTrackDetailOut)
+async def get_placement_track_detail(
+    track_slug: str,
+    _current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> PracticeTrackDetailOut:
+    return await PlacementService(session).get_track_detail(track_slug=track_slug)
+
+
+@router.post("/placement/tracks/{track_slug}/evaluate", response_model=PlacementEvaluateOut)
+async def evaluate_placement_track(
+    track_slug: str,
+    payload: PlacementEvaluateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> PlacementEvaluateOut:
+    return await PlacementService(session).evaluate_track(
+        user_id=current_user.id, track_slug=track_slug, payload=payload
     )

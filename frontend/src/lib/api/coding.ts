@@ -295,7 +295,128 @@ export const codingApi = {
       method: "POST",
     });
   },
+
+  async listSqlChallenges(category?: string): Promise<SQLChallengeSummary[]> {
+    const suffix = category ? `?category=${encodeURIComponent(category)}` : "";
+    return apiRequest<SQLChallengeSummary[]>(`/api/v1/coding/sql/challenges${suffix}`);
+  },
+
+  async getSqlChallenge(id: string): Promise<SQLChallengeDetail> {
+    return apiRequest<SQLChallengeDetail>(`/api/v1/coding/sql/challenges/${id}`);
+  },
+
+  async executeSql(id: string, querySql: string): Promise<SQLExecuteResult> {
+    return apiRequest<SQLExecuteResult>(`/api/v1/coding/sql/challenges/${id}/execute`, {
+      method: "POST",
+      body: JSON.stringify({ query_sql: querySql }),
+    });
+  },
+
+  async revealSqlSolution(id: string): Promise<SQLRevealResult> {
+    return apiRequest<SQLRevealResult>(
+      `/api/v1/coding/sql/challenges/${id}/reveal?confirm_reveal=true`,
+      { method: "POST" }
+    );
+  },
+
+  async listPlacementTracks(): Promise<PlacementTrackSummary[]> {
+    return apiRequest<PlacementTrackSummary[]>("/api/v1/coding/placement/tracks");
+  },
+
+  async getPlacementTrack(slug: string): Promise<PlacementTrackDetail> {
+    return apiRequest<PlacementTrackDetail>(`/api/v1/coding/placement/tracks/${slug}`);
+  },
+
+  async evaluatePlacementTrack(
+    slug: string,
+    answers: Array<{ question_id: string; selected_index: number }>
+  ): Promise<PlacementEvaluateResult> {
+    return apiRequest<PlacementEvaluateResult>(
+      `/api/v1/coding/placement/tracks/${slug}/evaluate`,
+      {
+        method: "POST",
+        body: JSON.stringify({ answers }),
+      }
+    );
+  },
 };
+
+export interface SQLChallengeSummary {
+  id: string;
+  slug: string;
+  title: string;
+  difficulty: string;
+  category: string;
+  dataset_key: string;
+  sort_order: number;
+}
+
+export interface SQLChallengeDetail extends SQLChallengeSummary {
+  schema_sql: string;
+  seed_preview_sql: string;
+  prompt_md: string;
+  expected_columns: string[];
+  order_matters: boolean;
+  hint_text: string;
+}
+
+export interface SQLExecuteResult {
+  challenge_id: string;
+  status: string;
+  passed: boolean;
+  columns: string[];
+  rows: Array<Array<string | number | boolean | null>>;
+  row_count: number;
+  truncated: boolean;
+  runtime_ms: number;
+  feedback: string;
+}
+
+export interface SQLRevealResult {
+  challenge_id: string;
+  expected_query_sql: string;
+  explanation_md: string;
+}
+
+export interface PlacementQuestion {
+  id: string;
+  topic: string;
+  question_type: string;
+  difficulty: string;
+  prompt_md: string;
+  code_snippet: string;
+  options: string[];
+}
+
+export interface PlacementTrackSummary {
+  id: string;
+  slug: string;
+  title: string;
+  track_type: string;
+  description: string;
+  disclaimer: string;
+  question_count: number;
+}
+
+export interface PlacementTrackDetail extends PlacementTrackSummary {
+  questions: PlacementQuestion[];
+}
+
+export interface PlacementQuestionResult {
+  question_id: string;
+  correct: boolean;
+  selected_index: number;
+  correct_index: number;
+  explanation_md: string;
+}
+
+export interface PlacementEvaluateResult {
+  track_slug: string;
+  total_answered: number;
+  correct_count: number;
+  score_pct: number;
+  results: PlacementQuestionResult[];
+}
 
 export interface CodingHint {
   id: string;

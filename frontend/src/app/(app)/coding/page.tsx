@@ -6,7 +6,9 @@ import {
   Bug,
   CheckCircle2,
   Code2,
+  Database,
   Eye,
+  GraduationCap,
   History,
   Play,
   RotateCcw,
@@ -16,10 +18,13 @@ import {
   ShieldAlert,
   Sparkles,
   Trash2,
+  Workflow,
   Wrench,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlgoVisualizer } from "@/components/coding/algo-visualizer";
 import { MonacoIDE } from "@/components/coding/monaco-ide";
+import { PlacementTracksTab, SqlPracticeTab } from "@/components/coding/sql-placement-tabs";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,7 +47,13 @@ import {
   type WorkerHealth,
 } from "@/lib/api/coding";
 
-type CodingTab = "library" | "playground" | "submissions";
+type CodingTab =
+  | "library"
+  | "playground"
+  | "sql"
+  | "visualizer"
+  | "placement"
+  | "submissions";
 type ConsoleTab = "public" | "custom" | "output" | "mentor";
 
 export default function CodingWorkspacePage() {
@@ -481,6 +492,9 @@ export default function CodingWorkspacePage() {
           [
             ["library", `Problem Library (${problems.length})`, BookOpen],
             ["playground", "Monaco Playground", Code2],
+            ["sql", "SQL Sandbox", Database],
+            ["visualizer", "Algorithm Visualizer", Workflow],
+            ["placement", "Placement Tracks", GraduationCap],
             ["submissions", `Submission History (${submissions.length})`, History],
           ] as const
         ).map(([id, label, Icon]) => (
@@ -1142,6 +1156,10 @@ export default function CodingWorkspacePage() {
           )}
         </div>
       )}
+
+      {tab === "sql" && <SqlPracticeTab />}
+      {tab === "visualizer" && <AlgoVisualizer />}
+      {tab === "placement" && <PlacementTracksTab />}
     </div>
   );
 }
