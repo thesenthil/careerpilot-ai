@@ -5,15 +5,27 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Query,
+    UploadFile,
+    WebSocket,
+    status,
+)
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.speech.gateway import build_speech_status
 from app.ai.gateway import AIGateway
 from app.core.config import Settings, get_settings
 from app.core.db import get_db_session
 from app.core.exceptions import NotFoundError
 from app.core.security import get_current_user
 from app.modules.auth.models import User
+from app.modules.auth.repository import AuthRepository
 from app.modules.interviews.catalog.seeder import ensure_interview_catalog_seeded
 from app.modules.interviews.context_builder import InterviewContextBuilder
 from app.modules.interviews.engine import (
@@ -21,12 +33,14 @@ from app.modules.interviews.engine import (
     serialize_session,
     serialize_session_summary,
 )
-from app.modules.interviews.models import InterviewQuestion
+from app.modules.interviews.models import AudioArtifact, InterviewQuestion
 from app.modules.interviews.repository import (
     InterviewCatalogRepository,
     InterviewSessionRepository,
 )
 from app.modules.interviews.schemas import (
+    AudioArtifactOut,
+    AudioPurgeOut,
     CategoryOut,
     ContextPreviewRequest,
     CustomQuestionCreateRequest,
@@ -43,9 +57,17 @@ from app.modules.interviews.schemas import (
     SessionTurnSubmitRequest,
     TurnBookmarkRequest,
     TurnStepResultOut,
+    VoiceCapabilityStatusOut,
+)
+from app.modules.interviews.voice_manager import (
+    VoiceSessionManager,
+    delete_audio_artifact,
+    purge_all_user_audio,
+    store_opt_in_audio_artifact,
 )
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
+_voice_ws_manager = VoiceSessionManager()
 
 
 def get_interview_ai_gateway(
@@ -413,3 +435,135 @@ async def bookmark_interview_turn(
     )
     await session.commit()
     return out
+
+
+# --- Phase 6C: Modular Voice Gateways, Authenticated WebSockets & Opt-In Audio ---
+
+
+@router.get("/voice/status", response_model=VoiceCapabilityStatusOut)
+async def get_voice_capability_status(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> VoiceCapabilityStatusOut:
+    st = build_speech_status(settings)
+    consents = {
+        c.consent_type: c.granted
+        for c in await AuthRepository(session).list_consents(current_user.id)
+    }
+    return VoiceCapabilityStatusOut(
+        stt_provider=st.stt_provider,
+        tts_provider=st.tts_provider,
+        gemini_live_enabled=st.gemini_live_enabled,
+        gemini_live_reason=st.gemini_live_reason,
+        local_stt_installed=st.local_stt_installed,
+        local_stt_reason=st.local_stt_reason,
+        browser_web_speech_client_supported=st.browser_web_speech_client_supported,
+        supported_languages=list(st.supported_languages),
+        vendor_cloud_disclosure=st.vendor_cloud_disclosure,
+        max_audio_upload_bytes=st.max_audio_upload_bytes,
+        audio_retention_days=st.audio_retention_days,
+        user_consents=consents,
+    )
+
+
+@router.websocket("/ws/{session_id}")
+async def interview_voice_websocket(
+    websocket: WebSocket,
+    session_id: uuid.UUID,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_interview_ai_gateway)],
+) -> None:
+    await ensure_interview_catalog_seeded(session)
+    await session.commit()
+    await _voice_ws_manager.handle_connection(
+        websocket=websocket,
+        session_id=session_id,
+        db=session,
+        settings=settings,
+        ai_gateway=ai_gateway,
+    )
+
+
+@router.post(
+    "/sessions/{session_id}/audio",
+    response_model=AudioArtifactOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_session_audio_clip(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile, File(...)],
+    turn_id: Annotated[uuid.UUID | None, Form()] = None,
+    duration_seconds: Annotated[float | None, Form()] = None,
+) -> AudioArtifactOut:
+    artifact = await store_opt_in_audio_artifact(
+        db=session,
+        settings=settings,
+        user_id=current_user.id,
+        session_id=session_id,
+        file=file,
+        turn_id=turn_id,
+        duration_seconds=duration_seconds,
+    )
+    await session.commit()
+    return AudioArtifactOut.model_validate(artifact)
+
+
+@router.get("/sessions/{session_id}/audio", response_model=list[AudioArtifactOut])
+async def list_session_audio_clips(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> list[AudioArtifactOut]:
+    sess_row = await InterviewSessionRepository(session).get_session(
+        user_id=current_user.id, session_id=session_id
+    )
+    if sess_row is None:
+        raise NotFoundError("Interview session not found.")
+    rows = list(
+        (
+            await session.scalars(
+                select(AudioArtifact)
+                .where(
+                    AudioArtifact.session_id == session_id,
+                    AudioArtifact.user_id == current_user.id,
+                    AudioArtifact.deleted_at.is_(None),
+                )
+                .order_by(AudioArtifact.created_at.asc())
+            )
+        ).all()
+    )
+    return [AudioArtifactOut.model_validate(r) for r in rows]
+
+
+@router.delete("/sessions/{session_id}/audio/{artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_session_audio_clip(
+    session_id: uuid.UUID,
+    artifact_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    await delete_audio_artifact(
+        db=session,
+        settings=settings,
+        user_id=current_user.id,
+        session_id=session_id,
+        artifact_id=artifact_id,
+    )
+    await session.commit()
+
+
+@router.delete("/audio", response_model=AudioPurgeOut)
+async def purge_all_my_audio_clips(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AudioPurgeOut:
+    cnt = await purge_all_user_audio(db=session, settings=settings, user_id=current_user.id)
+    await session.commit()
+    return AudioPurgeOut(deleted_count=cnt)

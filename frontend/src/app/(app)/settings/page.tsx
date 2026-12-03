@@ -10,7 +10,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Input } from "@/components/ui/input";
 import { authApi } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
-import type { ConsentRecord, PersonaType, ThemeType } from "@/lib/api/types";
+import { interviewsApi } from "@/lib/api/interviews";
+import type { ConsentRecord, ConsentType, PersonaType, ThemeType } from "@/lib/api/types";
 
 export default function SettingsPage() {
   const { user, refreshUser } = useAuth();
@@ -62,10 +63,7 @@ export default function SettingsPage() {
     }
   }
 
-  async function toggleConsent(
-    consentType: "voice_audio_recording" | "github_analysis" | "ai_processing",
-    granted: boolean
-  ) {
+  async function toggleConsent(consentType: ConsentType, granted: boolean) {
     setNotice(null);
     try {
       const updated = await authApi.updateConsent({ consent_type: consentType, granted });
@@ -146,6 +144,7 @@ export default function SettingsPage() {
               >
                 <option value="en">English (en)</option>
                 <option value="hi">Hindi (hi)</option>
+                <option value="ta">Tamil (ta)</option>
                 <option value="es">Spanish (es)</option>
                 <option value="fr">French (fr)</option>
                 <option value="de">German (de)</option>
@@ -183,20 +182,28 @@ export default function SettingsPage() {
                 <Button
                   size="sm"
                   variant={c.granted ? "outline" : "primary"}
-                  onClick={() =>
-                    void toggleConsent(
-                      c.consent_type as
-                        | "voice_audio_recording"
-                        | "github_analysis"
-                        | "ai_processing",
-                      !c.granted
-                    )
-                  }
+                  onClick={() => void toggleConsent(c.consent_type as ConsentType, !c.granted)}
                 >
                   {c.granted ? "Revoke" : "Enable"}
                 </Button>
               </div>
             ))}
+          </div>
+          <div className="pt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void interviewsApi.purgeAllAudio().then((res) =>
+                  setNotice({
+                    variant: "success",
+                    message: `Deleted ${res.deleted_count} saved opt-in interview audio clip(s).`,
+                  })
+                )
+              }
+            >
+              Delete All Saved Interview Audio
+            </Button>
           </div>
         </Card>
       </div>

@@ -128,7 +128,7 @@ export const MODULE_NAV: NavItem[] = [
     href: "/voice-interview",
     icon: Mic,
     moduleNumber: 5,
-    phase: "Phase 6",
+    phase: "Live",
     description: "Real-time adaptive voice interviews with Replay and Interview Memory.",
   },
   {

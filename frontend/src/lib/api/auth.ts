@@ -2,6 +2,7 @@ import { apiRequest, setStoredAccessToken } from "./client";
 import type {
   AuthResponse,
   ConsentRecord,
+  ConsentType,
   HealthStatus,
   PersonaType,
   ThemeType,
@@ -72,7 +73,7 @@ export const authApi = {
   },
 
   async updateConsent(payload: {
-    consent_type: "voice_audio_recording" | "github_analysis" | "ai_processing";
+    consent_type: ConsentType;
     granted: boolean;
   }): Promise<ConsentRecord> {
     return apiRequest<ConsentRecord>("/api/v1/privacy/consents", {

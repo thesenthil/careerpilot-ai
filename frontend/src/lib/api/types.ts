@@ -50,8 +50,16 @@ export interface AuthResponse {
   user: User;
 }
 
+export type ConsentType =
+  | "ai_processing"
+  | "github_analysis"
+  | "voice_audio_recording"
+  | "interview_memory"
+  | "microphone_speech"
+  | "external_speech_provider";
+
 export interface ConsentRecord {
-  consent_type: string;
+  consent_type: ConsentType | string;
   granted: boolean;
   updated_at: string;
 }

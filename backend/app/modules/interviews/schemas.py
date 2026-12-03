@@ -307,3 +307,35 @@ class TurnStepResultOut(BaseModel):
     clarification_text: str | None = None
     completed: bool = False
     idempotent_replay: bool = False
+
+
+class VoiceCapabilityStatusOut(BaseModel):
+    stt_provider: str
+    tts_provider: str
+    gemini_live_enabled: bool
+    gemini_live_reason: str
+    local_stt_installed: bool
+    local_stt_reason: str
+    browser_web_speech_client_supported: bool
+    supported_languages: list[str]
+    vendor_cloud_disclosure: str
+    max_audio_upload_bytes: int
+    audio_retention_days: int
+    user_consents: dict[str, bool] = Field(default_factory=dict)
+
+
+class AudioArtifactOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    session_id: uuid.UUID
+    turn_id: uuid.UUID | None
+    mime_type: str
+    byte_size: int
+    duration_seconds: float | None
+    retention_expires_at: datetime
+    created_at: datetime
+
+
+class AudioPurgeOut(BaseModel):
+    deleted_count: int
