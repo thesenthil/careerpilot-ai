@@ -120,7 +120,7 @@ export const MODULE_NAV: NavItem[] = [
     href: "/interviews",
     icon: MessageSquare,
     moduleNumber: 4,
-    phase: "Phase 6",
+    phase: "Live",
     description: "Company prep packs, STAR/system-design drills, and text mock practice.",
   },
   {

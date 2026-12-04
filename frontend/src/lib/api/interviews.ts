@@ -214,6 +214,54 @@ export interface AudioArtifact {
   created_at: string;
 }
 
+export interface CompanyPack {
+  id: string;
+  slug: string;
+  company_name: string;
+  company_type: string;
+  topics: string[];
+  format_guidance_md: string;
+  dsa_topics: string[];
+  fundamentals: string[];
+  hr_themes: string[];
+  behavioral_themes: string[];
+  checklist: string[];
+  source_urls: Array<{ label: string; url: string }>;
+  verified_date: string;
+  disclaimer: string;
+}
+
+export interface StarCoachResult {
+  overall_star_score_est: number;
+  component_scores: Record<string, number>;
+  strengths: string[];
+  warnings: string[];
+  suggestions: string[];
+  requires_metric_confirmation: boolean;
+  polished_outline: string;
+}
+
+export interface SystemDesignScenario {
+  slug: string;
+  title: string;
+  difficulty: string;
+  target_scale: string;
+  prompt_md: string;
+  suggested_blocks: string[];
+  key_checklist: string[];
+}
+
+export interface SystemDesignCheckResult {
+  scenario_slug: string;
+  scenario_title: string;
+  readiness_estimate: number;
+  covered_areas: string[];
+  missing_areas: string[];
+  block_count: number;
+  connection_count: number;
+  guidance: string;
+}
+
 export interface SessionCreatePayload {
   interview_type: InterviewType;
   mode: InterviewMode;
@@ -409,6 +457,43 @@ export const interviewsApi = {
   async purgeAllAudio(): Promise<{ deleted_count: number }> {
     return apiRequest<{ deleted_count: number }>("/api/v1/interviews/audio", {
       method: "DELETE",
+    });
+  },
+
+  async listCompanyPacks(companyType?: string): Promise<CompanyPack[]> {
+    const qs = companyType ? `?company_type=${encodeURIComponent(companyType)}` : "";
+    return apiRequest<CompanyPack[]>(`/api/v1/interviews/company-packs${qs}`);
+  },
+
+  async evaluateStar(payload: {
+    prompt: string;
+    situation: string;
+    task: string;
+    action: string;
+    result: string;
+  }): Promise<StarCoachResult> {
+    return apiRequest<StarCoachResult>("/api/v1/interviews/star-coach", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async listSystemDesignScenarios(): Promise<SystemDesignScenario[]> {
+    return apiRequest<SystemDesignScenario[]>("/api/v1/interviews/system-design/scenarios");
+  },
+
+  async evaluateSystemDesign(payload: {
+    scenario_slug: string;
+    components: string[];
+    connections: string[];
+    requirements_notes: string;
+    capacity_notes: string;
+    data_model_notes: string;
+    tradeoffs_notes: string;
+  }): Promise<SystemDesignCheckResult> {
+    return apiRequest<SystemDesignCheckResult>("/api/v1/interviews/system-design/evaluate", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
   },
 };

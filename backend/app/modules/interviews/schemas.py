@@ -339,3 +339,69 @@ class AudioArtifactOut(BaseModel):
 
 class AudioPurgeOut(BaseModel):
     deleted_count: int
+
+
+class CompanyPackOut(BaseModel):
+    id: uuid.UUID
+    slug: str
+    company_name: str
+    company_type: str
+    topics: list[str]
+    format_guidance_md: str
+    dsa_topics: list[str]
+    fundamentals: list[str]
+    hr_themes: list[str]
+    behavioral_themes: list[str]
+    checklist: list[str]
+    source_urls: list[dict[str, str]]
+    verified_date: str
+    disclaimer: str
+
+
+class StarCoachRequest(BaseModel):
+    prompt: str = Field(default="Tell me about a challenging engineering problem.", max_length=400)
+    situation: str = Field(default="", max_length=2500)
+    task: str = Field(default="", max_length=2500)
+    action: str = Field(default="", max_length=4000)
+    result: str = Field(default="", max_length=2500)
+
+
+class StarCoachOut(BaseModel):
+    overall_star_score_est: float
+    component_scores: dict[str, float]
+    strengths: list[str]
+    warnings: list[str]
+    suggestions: list[str]
+    requires_metric_confirmation: bool
+    polished_outline: str
+
+
+class SystemDesignScenarioOut(BaseModel):
+    slug: str
+    title: str
+    difficulty: str
+    target_scale: str
+    prompt_md: str
+    suggested_blocks: list[str]
+    key_checklist: list[str]
+
+
+class SystemDesignCheckRequest(BaseModel):
+    scenario_slug: str = Field(min_length=2, max_length=80)
+    components: list[str] = Field(default_factory=list, max_length=20)
+    connections: list[str] = Field(default_factory=list, max_length=30)
+    requirements_notes: str = Field(default="", max_length=3000)
+    capacity_notes: str = Field(default="", max_length=2000)
+    data_model_notes: str = Field(default="", max_length=3000)
+    tradeoffs_notes: str = Field(default="", max_length=3000)
+
+
+class SystemDesignCheckOut(BaseModel):
+    scenario_slug: str
+    scenario_title: str
+    readiness_estimate: float
+    covered_areas: list[str]
+    missing_areas: list[str]
+    block_count: int
+    connection_count: int
+    guidance: str

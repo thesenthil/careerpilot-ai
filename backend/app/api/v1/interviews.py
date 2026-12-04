@@ -27,13 +27,19 @@ from app.core.security import get_current_user
 from app.modules.auth.models import User
 from app.modules.auth.repository import AuthRepository
 from app.modules.interviews.catalog.seeder import ensure_interview_catalog_seeded
+from app.modules.interviews.company_packs import (
+    SYSTEM_DESIGN_SCENARIOS,
+    ensure_company_packs_seeded,
+    evaluate_star_response,
+    evaluate_system_design_submission,
+)
 from app.modules.interviews.context_builder import InterviewContextBuilder
 from app.modules.interviews.engine import (
     InterviewEngine,
     serialize_session,
     serialize_session_summary,
 )
-from app.modules.interviews.models import AudioArtifact, InterviewQuestion
+from app.modules.interviews.models import AudioArtifact, CompanyPrepPack, InterviewQuestion
 from app.modules.interviews.repository import (
     InterviewCatalogRepository,
     InterviewSessionRepository,
@@ -42,6 +48,7 @@ from app.modules.interviews.schemas import (
     AudioArtifactOut,
     AudioPurgeOut,
     CategoryOut,
+    CompanyPackOut,
     ContextPreviewRequest,
     CustomQuestionCreateRequest,
     GroundedContextOut,
@@ -55,6 +62,11 @@ from app.modules.interviews.schemas import (
     RubricOut,
     SessionCreateRequest,
     SessionTurnSubmitRequest,
+    StarCoachOut,
+    StarCoachRequest,
+    SystemDesignCheckOut,
+    SystemDesignCheckRequest,
+    SystemDesignScenarioOut,
     TurnBookmarkRequest,
     TurnStepResultOut,
     VoiceCapabilityStatusOut,
@@ -567,3 +579,98 @@ async def purge_all_my_audio_clips(
     cnt = await purge_all_user_audio(db=session, settings=settings, user_id=current_user.id)
     await session.commit()
     return AudioPurgeOut(deleted_count=cnt)
+
+
+# --- Phase 6D: 13 Company Prep Packs, STAR Coach & System Design Studio ---
+
+
+def _to_company_pack_out(pack: CompanyPrepPack) -> CompanyPackOut:
+    return CompanyPackOut(
+        id=pack.id,
+        slug=pack.slug,
+        company_name=pack.company_name,
+        company_type=pack.company_type,
+        topics=list(pack.topics_json or []),
+        format_guidance_md=pack.format_guidance_md,
+        dsa_topics=list(pack.dsa_topics_json or []),
+        fundamentals=list(pack.fundamentals_json or []),
+        hr_themes=list(pack.hr_themes_json or []),
+        behavioral_themes=list(pack.behavioral_themes_json or []),
+        checklist=list(pack.checklist_json or []),
+        source_urls=list(pack.source_urls_json or []),
+        verified_date=pack.verified_date,
+        disclaimer=pack.disclaimer,
+    )
+
+
+@router.get("/company-packs", response_model=list[CompanyPackOut])
+async def list_company_prep_packs(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    company_type: Annotated[str | None, Query()] = None,
+) -> list[CompanyPackOut]:
+    _ = current_user
+    await ensure_company_packs_seeded(session)
+    await session.commit()
+    stmt = select(CompanyPrepPack).order_by(CompanyPrepPack.slug.asc())
+    if company_type and company_type.strip():
+        stmt = stmt.where(CompanyPrepPack.company_type == company_type.strip().lower())
+    rows = list((await session.scalars(stmt)).all())
+    return [_to_company_pack_out(r) for r in rows]
+
+
+@router.get("/company-packs/{slug}", response_model=CompanyPackOut)
+async def get_company_prep_pack(
+    slug: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> CompanyPackOut:
+    _ = current_user
+    await ensure_company_packs_seeded(session)
+    await session.commit()
+    row = await session.scalar(
+        select(CompanyPrepPack).where(CompanyPrepPack.slug == slug.strip().lower())
+    )
+    if row is None:
+        raise NotFoundError("Company prep pack not found.")
+    return _to_company_pack_out(row)
+
+
+@router.post("/star-coach", response_model=StarCoachOut)
+async def evaluate_star_coach_story(
+    payload: StarCoachRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> StarCoachOut:
+    _ = current_user
+    return evaluate_star_response(
+        prompt=payload.prompt,
+        situation=payload.situation,
+        task=payload.task,
+        action=payload.action,
+        result=payload.result,
+    )
+
+
+@router.get("/system-design/scenarios", response_model=list[SystemDesignScenarioOut])
+async def list_system_design_scenarios(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> list[SystemDesignScenarioOut]:
+    _ = current_user
+    return list(SYSTEM_DESIGN_SCENARIOS)
+
+
+@router.post("/system-design/evaluate", response_model=SystemDesignCheckOut)
+async def check_system_design_notes(
+    payload: SystemDesignCheckRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> SystemDesignCheckOut:
+    _ = current_user
+    return evaluate_system_design_submission(
+        scenario_slug=payload.scenario_slug,
+        components=payload.components,
+        connections=payload.connections,
+        requirements_notes=payload.requirements_notes,
+        capacity_notes=payload.capacity_notes,
+        data_model_notes=payload.data_model_notes,
+        tradeoffs_notes=payload.tradeoffs_notes,
+    )
