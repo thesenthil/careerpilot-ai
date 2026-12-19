@@ -763,10 +763,8 @@ def evaluate_star_response(
         strengths.append("Result includes measurable impact.")
     else:
         warnings.append(
-            
-                "No verified metric detected in Result (do NOT invent numbers — confirm "
-                "actual outcome)."
-            
+            "No verified metric detected in Result (do NOT invent numbers — confirm "
+            "actual outcome)."
         )
         suggestions.append(
             "Share an honest verified outcome (latency drop, bugs prevented, time saved)."

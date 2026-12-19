@@ -405,3 +405,69 @@ class SystemDesignCheckOut(BaseModel):
     block_count: int
     connection_count: int
     guidance: str
+
+
+class TurnTranscriptUpdateRequest(BaseModel):
+    transcript_text: str = Field(min_length=1, max_length=12000)
+
+
+class SpeechMetricOut(BaseModel):
+    id: uuid.UUID
+    turn_id: uuid.UUID
+    duration_seconds: float | None
+    word_count: int
+    estimated_wpm: float | None
+    filler_word_count: int
+    filler_words: dict[str, int]
+    repeated_phrases: list[str]
+    pause_duration_ms: int | None
+    response_latency_ms: int | None
+    transcript_edited: bool
+    measurement_source: str
+    methodology_note: str
+
+
+class ReplayEventOut(BaseModel):
+    id: uuid.UUID
+    event_type: str
+    turn_id: uuid.UUID | None
+    payload: dict[str, Any]
+    created_at: datetime
+
+
+class InterviewReplayOut(BaseModel):
+    session: InterviewSessionOut
+    speech_metrics: list[SpeechMetricOut]
+    events: list[ReplayEventOut]
+    audio_artifact_count: int
+    report_summary_md: str
+    technical_score_est: float | None = None
+    behavioral_score_est: float | None = None
+    communication_score_est: float | None = None
+    missed_concepts: list[str] = Field(default_factory=list)
+    disclaimer: str
+
+
+class InterviewMemoryOut(BaseModel):
+    id: uuid.UUID
+    source_session_id: uuid.UUID | None
+    memory_type: str
+    topic: str
+    insight_text: str
+    evidence_excerpt: str
+    confidence: float
+    user_verified: bool
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class InterviewMemoryUpdateRequest(BaseModel):
+    topic: str | None = Field(default=None, min_length=2, max_length=120)
+    insight_text: str | None = Field(default=None, min_length=5, max_length=600)
+    user_verified: bool | None = None
+    is_active: bool | None = None
+
+
+class MemoryPurgeOut(BaseModel):
+    deleted_count: int

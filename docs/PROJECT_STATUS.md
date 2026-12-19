@@ -1,8 +1,8 @@
 # Project Status — CareerPilot AI
 
-> **Last Updated:** 2026-12-04  
-> **Current Phase:** Phase 6D Complete (`phase-6d-studios-star-design-company-packs-complete` on `feature/phase-6-ai-interview-voice` · Next: Phase 6E Evaluation, Memory & Replay)  
-> **Status:** 🟢 Phases 1–5 Complete + Phase 6A–6D Complete (`0013_phase6a_interviews`, `310`-question library, adaptive engine, modular voice/WS room + Text Fallback, Technical Studio w/ Phase 5 Coding/SQL links, Truth-Guarded STAR Coach, SVG System Design Studio, and 13 educational Company Prep Packs)
+> **Last Updated:** 2026-12-19  
+> **Current Phase:** Phase 6E Complete (`phase-6e-evaluation-memory-replay` on `feature/phase-6-ai-interview-voice` · Ready for Phase 6F–8 Continuation)  
+> **Status:** 🟢 Phases 1–5 Complete + Phase 6A–6E Complete (`0013_phase6a_interviews`, `310`-question bank, 18-type adaptive engine, modular voice/WS room + Text Fallback, STAR & System Design Studios, 13 Company Prep Packs, Hybrid Eval w/ prompt-injection caps, Objective Speech Metrics, `pgvector` opt-in Memory, & Session Replay/Export)
 
 ---
 
@@ -22,7 +22,7 @@
 | **Phase 3** | **3A–3G:** JD Decoder, Job Discovery, Hybrid Match, Workspace UI, Copilot & Tracker | 🟢 **Complete** | **3A–3G Verified:** `0008_phase3e_copilot`, live discovery (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`), `pgvector` HNSW + `all-MiniLM-L6-v2`, Gemini JD Decoder & Copilot (6 formats + Truth Guard + PDF/DOCX), Kanban/Table Tracker + CSV safety, `31/31` backend pytest, `7/7` frontend vitest, `22/22` Next.js build routes, live browser E2E passed | `jobs/`, `applications/`, `copilot-studio.tsx` |
 | **Phase 4** | GitHub Analyzer, Skill Gap & Learning Roadmap | 🟢 **Complete** | `ruff`, `mypy`, `37` backend tests (`test_github_analyzer.py`, `test_github_portfolio_review.py`, `test_skill_gaps.py`, `test_roadmap_engine.py`, `test_resources_projects.py`, `test_roadmap_adaptation.py`), `tsc`, `eslint`, `vitest` (`10` tests), `next build` (`23` routes), live GitHub + Gemini + pgvector (`verify_phase4_live.py`), and Playwright browser E2E passed | `/github`, `/skills`, `/roadmap`, `/api/v1/github/*`, `/skills/*`, `/roadmaps/*`, `/resources/*`, `/projects/*` |
 | **Phase 5** | Coding Interview Prep + Judge0 Integration | 🟢 **Complete** | `0012_phase5a_coding` (`20` tables), truthful `CodeExecutionGateway` (`503` offline on WSL2 cgroup v2; `FakeCodeExecutionGateway` tests), `63` verified DSA problems (`315` tests across `21` topics), Monaco Playground + drafts, consent-gated AI Mentor/Debugger/Generator (`unverified_draft`), isolated `:memory:` SQLite SQL Sandbox (`12` challenges, authorizer + timeout), `11`-algorithm Visualizer, `13` Placement Tracks, Timed Mock Assessments + AI-lock, Adaptive Recommender -> Roadmap & Analytics; `ruff`, `mypy`, `46` `pytest`, `tsc`, `eslint`, `13` `vitest`, `next build` (`23` routes), live Gemini (`verify_phase5_live.py`) & live browser E2E passed | `adapters/execution/`, `modules/coding/`, `/coding`, `/api/v1/coding/*` |
-| **Phase 6** | **6A–6D:** Studios, STAR Coach, System Design & 13 Company Packs | 🟡 **6D Done (6E Next)** | `138`-file `mypy`, `ruff`, `9/9` backend `pytest` (all 13 company packs w/ verified career URLs, STAR & design checks), `tsc`/`eslint` 0, `8/8` `vitest` passed | `/interviews`, `company_packs.py`, `src/components/interviews/` |
+| **Phase 6** | **6A–6E:** Bank, Adaptive, Voice/WS, Studios, Company Packs, Eval, Memory & Replay (`6F–6G` Remaining) | 🟡 **6E Done (6F Next)** | `139`-file `mypy`, `ruff`, full `pytest` (`56` items across Phases 1–6E), frontend `tsc`/`eslint` (`0` warnings), `21/21` `vitest` & `23/23` `next build` passed | `evaluation_memory.py`, `replay-memory-tabs.tsx`, `FUTURE_IDEAS_AND_ROADMAP.md` |
 | **Phase 7** | Career Twin, Assistant, Dashboard & Gamification | ⚪ Pending | Twin simulation math, Assistant RAG tools, Recharts & XP tests | Modules 9, 10 + Career Twin, Assistant |
 | **Phase 8** | Security Hardening, E2E Suite, Observability & Deploy | ⚪ Pending | Playwright E2E, axe accessibility, `pip-audit`, deploy configs | Full platform release readiness |
 

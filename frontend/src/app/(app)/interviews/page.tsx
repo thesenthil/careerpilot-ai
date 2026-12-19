@@ -1,10 +1,23 @@
 "use client";
 
-import { BookOpen, Boxes, Building2, ClipboardList, MessageSquare, Mic } from "lucide-react";
+import {
+  BookOpen,
+  Boxes,
+  Brain,
+  Building2,
+  ClipboardList,
+  History,
+  MessageSquare,
+  Mic,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CompanyPacksTab } from "@/components/interviews/company-packs-tab";
+import {
+  InterviewMemoryTab,
+  InterviewReplayTab,
+} from "@/components/interviews/replay-memory-tabs";
 import { InterviewSetupWizard } from "@/components/interviews/setup-wizard";
 import { StarCoachTab } from "@/components/interviews/star-coach";
 import { SystemDesignStudioTab } from "@/components/interviews/system-design-studio";
@@ -25,7 +38,14 @@ import {
   type VoiceCapabilityStatus,
 } from "@/lib/api/interviews";
 
-type StudioTab = "bank" | "practice" | "star" | "system_design" | "companies";
+type StudioTab =
+  | "bank"
+  | "practice"
+  | "star"
+  | "system_design"
+  | "companies"
+  | "replay"
+  | "memory";
 
 function InterviewsStudioContent() {
   const searchParams = useSearchParams();
@@ -125,6 +145,8 @@ function InterviewsStudioContent() {
             ["star", "Behavioral STAR Coach", ClipboardList],
             ["system_design", "System Design Studio", Boxes],
             ["companies", `Company Packs (${packs.length || 13})`, Building2],
+            ["replay", "Replay & Speech Analytics", History],
+            ["memory", "Interview Memory", Brain],
           ] as const
         ).map(([id, label, Icon]) => (
           <Button
@@ -205,7 +227,7 @@ function InterviewsStudioContent() {
         <StarCoachTab />
       ) : activeTab === "system_design" ? (
         <SystemDesignStudioTab />
-      ) : (
+      ) : activeTab === "companies" ? (
         <CompanyPacksTab
           packs={packs}
           onLaunchCompanyMock={(pack) => {
@@ -214,6 +236,13 @@ function InterviewsStudioContent() {
             setActiveTab("practice");
           }}
         />
+      ) : activeTab === "replay" ? (
+        <InterviewReplayTab
+          initialSessionId={activeSession?.id || null}
+          voiceStatus={voiceStatus}
+        />
+      ) : (
+        <InterviewMemoryTab voiceStatus={voiceStatus} />
       )}
     </div>
   );

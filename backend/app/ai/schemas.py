@@ -332,3 +332,34 @@ class GeneratedInterviewTurnAI(BaseModel):
     expected_concepts: list[str] = Field(default_factory=list, max_length=8)
     bilingual_bridge_note: str = Field(default="", max_length=400)
     interviewer_transition: str = Field(default="", max_length=400)
+
+
+class AnswerEvaluationAI(BaseModel):
+    """Structured AI interview answer feedback grounded strictly in candidate response."""
+
+    technical_accuracy: float = Field(ge=0.0, le=100.0)
+    concept_coverage: float = Field(ge=0.0, le=100.0)
+    clarity_structure: float = Field(ge=0.0, le=100.0)
+    overall_score_est: float = Field(ge=0.0, le=100.0)
+    strengths: list[str] = Field(default_factory=list, max_length=6)
+    missing_concepts: list[str] = Field(default_factory=list, max_length=6)
+    incorrect_statements: list[str] = Field(default_factory=list, max_length=5)
+    suggested_improvements: list[str] = Field(default_factory=list, max_length=5)
+    improved_example_answer: str = Field(default="", max_length=2000)
+    recommended_topics: list[str] = Field(default_factory=list, max_length=5)
+
+
+class ExtractedMemoryItemAI(BaseModel):
+    """Single consent-gated learning insight extracted from a completed interview turn."""
+
+    memory_type: Literal["strong_topic", "weak_topic", "star_story", "improvement_goal"]
+    topic: str = Field(min_length=2, max_length=120)
+    insight_text: str = Field(min_length=10, max_length=600)
+    evidence_excerpt: str = Field(default="", max_length=240)
+    confidence: float = Field(default=0.7, ge=0.0, le=1.0)
+
+
+class ExtractedMemoriesAI(BaseModel):
+    """Batch of extracted non-biometric interview learning memories."""
+
+    items: list[ExtractedMemoryItemAI] = Field(default_factory=list, max_length=6)

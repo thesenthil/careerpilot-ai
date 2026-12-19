@@ -1,6 +1,6 @@
 # GitHub Reference Repository Comparison
 
-> **Inspection Method:** All 6 reference repositories were inspected directly from the local archives in `D:\careerpilot-ai\*.zip` (`README.md`, `LICENSE`, dependency manifests, configuration files, and architectural documentation).
+> **Inspection Method:** All 6 reference repositories were inspected offline during Phase 0 planning to extract architectural concepts and security lessons (distilled in `docs/FUTURE_IDEAS_AND_ROADMAP.md`); local reference `.zip` archives were subsequently removed to keep the project workspace clean.  
 > **IP & Licensing Policy:** CareerPilot AI is a 100% original implementation. No source code is copied or merged from any reference repository—particularly **All Rights Reserved** and **AGPL-3.0** projects.
 
 ---

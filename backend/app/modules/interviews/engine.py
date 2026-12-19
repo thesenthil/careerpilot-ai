@@ -16,9 +16,7 @@ from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.modules.auth.repository import AuthRepository
 from app.modules.interviews.context_builder import InterviewContextBuilder
 from app.modules.interviews.models import (
-    AnswerEvaluation,
     InterviewQuestion,
-    InterviewReport,
     InterviewSession,
     InterviewSessionEvent,
     InterviewTurn,
@@ -571,27 +569,27 @@ class InterviewEngine:
             meta["processed_client_turn_ids"] = processed_ids[-50:]
             sess.metadata_json = meta
 
-        # Record objective speech pacing/word-count stats (no biometric inference)
-        words = [w for w in current_turn.candidate_answer_text.split() if w.strip()]
-        word_cnt = len(words)
-        wpm = (
-            round((word_cnt / payload.duration_seconds) * 60.0, 1)
-            if payload.duration_seconds and payload.duration_seconds >= 1.0
-            else None
+        # Record objective speech pacing/fillers/phrases (no biometric inference)
+        from app.modules.interviews.evaluation_memory import (
+            compute_objective_speech_metrics,
+            evaluate_turn_hybrid,
         )
+
+        metrics = compute_objective_speech_metrics(
+            transcript=current_turn.candidate_answer_text,
+            duration_seconds=payload.duration_seconds,
+            pause_duration_ms=payload.pause_duration_ms,
+            response_latency_ms=payload.response_latency_ms,
+            transcript_edited=payload.transcript_edited,
+            answer_source=payload.answer_source,
+        )
+        word_cnt = int(metrics["word_count"])
         await self._repo.upsert_speech_metric(
             SpeechMetric(
                 turn_id=current_turn.id,
                 session_id=sess.id,
                 user_id=user_id,
-                duration_seconds=payload.duration_seconds,
-                word_count=word_cnt,
-                estimated_wpm=wpm,
-                pause_duration_ms=payload.pause_duration_ms,
-                response_latency_ms=payload.response_latency_ms,
-                transcript_edited=payload.transcript_edited,
-                measurement_source="transcript_derived",
-                methodology_note="Calculated strictly from transcript word count and turn timing.",
+                **metrics,
             )
         )
 
@@ -603,52 +601,32 @@ class InterviewEngine:
             next_action = "pivot_concept"
             adaptive_reason = "Candidate skipped prompt; pivoting gently to next relevant topic."
             await self._repo.upsert_turn_evaluation(
-                AnswerEvaluation(
-                    turn_id=current_turn.id,
-                    session_id=sess.id,
+                await evaluate_turn_hybrid(
+                    db=self._db,
+                    settings=self._settings,
+                    ai_gateway=self._ai,
                     user_id=user_id,
-                    overall_score_est=0.0,
-                    dimension_scores_json={"concept_coverage": 0.0, "clarity": 0.0},
-                    strengths_json=[],
-                    missing_concepts_json=expected_concepts,
-                    incorrect_statements_json=[],
-                    suggested_improvements_json=[
-                        "Question skipped — revisit expected concepts in practice replay."
-                    ],
-                    recommended_topics_json=[current_turn.question_category],
-                    evaluation_mode="skipped",
+                    sess=sess,
+                    turn=current_turn,
+                    expected_concepts=expected_concepts,
+                    allow_ai=False,
                 )
             )
         else:
-            ratio, covered, missing = _evaluate_concept_coverage(
+            ratio, covered, _missing = _evaluate_concept_coverage(
                 current_turn.candidate_answer_text, expected_concepts
             )
-            score_est = round(ratio * 80.0 + (20.0 if word_cnt >= 25 and ratio >= 0.4 else 8.0), 1)
-            if word_cnt == 0:
-                score_est = 0.0
-            score_est = min(100.0, score_est)
-            await self._repo.upsert_turn_evaluation(
-                AnswerEvaluation(
-                    turn_id=current_turn.id,
-                    session_id=sess.id,
-                    user_id=user_id,
-                    overall_score_est=score_est,
-                    dimension_scores_json={
-                        "concept_coverage": round(ratio * 100.0, 1),
-                        "clarity": 80.0 if 18 <= word_cnt <= 220 else 60.0,
-                    },
-                    strengths_json=[f"Addressed: {c}" for c in covered[:4]],
-                    missing_concepts_json=missing[:5],
-                    incorrect_statements_json=[],
-                    suggested_improvements_json=(
-                        [f"Cover missing point: {missing[0]}"]
-                        if missing
-                        else ["Good coverage; quantify tradeoffs or edge cases if applicable."]
-                    ),
-                    recommended_topics_json=[current_turn.question_category] if missing else [],
-                    evaluation_mode="deterministic_rubric",
-                )
+            eval_row = await evaluate_turn_hybrid(
+                db=self._db,
+                settings=self._settings,
+                ai_gateway=self._ai,
+                user_id=user_id,
+                sess=sess,
+                turn=current_turn,
+                expected_concepts=expected_concepts,
+                allow_ai=sess.feedback_timing == "per_turn",
             )
+            await self._repo.upsert_turn_evaluation(eval_row)
 
             # Anti-gaming: NEVER raise difficulty on word count without concept coverage!
             if sess.difficulty != "adaptive":
@@ -807,8 +785,7 @@ class InterviewEngine:
             selected.prompt_md
             if selected is not None
             else (
-                f"Walk through a real technical tradeoff you made for a "
-                f"{sess.target_role} project."
+                f"Walk through a real technical tradeoff you made for a {sess.target_role} project."
             )
         )
         q_cat = selected.category_slug if selected is not None else cats[0]
@@ -923,43 +900,9 @@ class InterviewEngine:
     async def _finalize_completed_session(
         self, *, sess: InterviewSession, user_id: uuid.UUID
     ) -> None:
+        from app.modules.interviews.evaluation_memory import recompute_session_report
+
         sess.status = "completed"
         sess.ended_at = datetime.now(UTC)
-        existing = await self._repo.get_report(user_id=user_id, session_id=sess.id)
-        if existing is not None:
-            return
-        loaded = await self._flush_and_reload(user_id=user_id, session_id=sess.id)
-        turns = list(loaded.turns)
-        answered = [t for t in turns if t.answered_at is not None and not t.is_skipped]
-        scores = [t.evaluation.overall_score_est for t in answered if t.evaluation is not None]
-        avg_score = round(sum(scores) / len(scores), 1) if scores else 0.0
-        missed: list[str] = []
-        for t in answered:
-            if t.evaluation:
-                for m in t.evaluation.missing_concepts_json:
-                    if m not in missed:
-                        missed.append(m)
-        self._db.add(
-            InterviewReport(
-                session_id=sess.id,
-                user_id=user_id,
-                summary_md=(
-                    f"Completed {len(answered)} answered turns in '{sess.interview_type}' "
-                    f"({sess.language.upper()}). Average rubric estimate: {avg_score}/100."
-                ),
-                technical_score_est=avg_score,
-                behavioral_score_est=avg_score
-                if sess.interview_type in ("hr", "behavioral")
-                else 0.0,
-                communication_score_est=min(100.0, round(avg_score * 0.95 + 5.0, 1))
-                if answered
-                else 0.0,
-                topic_coverage_pct=round((len(answered) / max(1, sess.question_count)) * 100.0, 1),
-                missed_concepts_json=missed[:10],
-                suggested_next_interview="behavioral"
-                if sess.interview_type == "technical"
-                else "technical",
-                report_mode="deterministic_rubric",
-            )
-        )
         await self._db.flush()
+        await recompute_session_report(db=self._db, user_id=user_id, session_id=sess.id)

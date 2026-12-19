@@ -11,6 +11,7 @@ from fastapi import (
     File,
     Form,
     Query,
+    Response,
     UploadFile,
     WebSocket,
     status,
@@ -39,6 +40,12 @@ from app.modules.interviews.engine import (
     serialize_session,
     serialize_session_summary,
 )
+from app.modules.interviews.evaluation_memory import (
+    InterviewMemoryService,
+    build_session_replay,
+    edit_turn_transcript_and_recompute,
+    format_replay_markdown,
+)
 from app.modules.interviews.models import AudioArtifact, CompanyPrepPack, InterviewQuestion
 from app.modules.interviews.repository import (
     InterviewCatalogRepository,
@@ -52,9 +59,13 @@ from app.modules.interviews.schemas import (
     ContextPreviewRequest,
     CustomQuestionCreateRequest,
     GroundedContextOut,
+    InterviewMemoryOut,
+    InterviewMemoryUpdateRequest,
+    InterviewReplayOut,
     InterviewSessionOut,
     InterviewSessionSummaryOut,
     InterviewTurnOut,
+    MemoryPurgeOut,
     PersonaOut,
     QuestionDetailOut,
     QuestionListOut,
@@ -62,6 +73,7 @@ from app.modules.interviews.schemas import (
     RubricOut,
     SessionCreateRequest,
     SessionTurnSubmitRequest,
+    SpeechMetricOut,
     StarCoachOut,
     StarCoachRequest,
     SystemDesignCheckOut,
@@ -69,6 +81,7 @@ from app.modules.interviews.schemas import (
     SystemDesignScenarioOut,
     TurnBookmarkRequest,
     TurnStepResultOut,
+    TurnTranscriptUpdateRequest,
     VoiceCapabilityStatusOut,
 )
 from app.modules.interviews.voice_manager import (
@@ -674,3 +687,124 @@ async def check_system_design_notes(
         data_model_notes=payload.data_model_notes,
         tradeoffs_notes=payload.tradeoffs_notes,
     )
+
+
+# --- Phase 6E: Transcript Correction, Speech Analytics, Replay & Memory ---
+
+
+@router.patch(
+    "/sessions/{session_id}/turns/{turn_id}/transcript",
+    response_model=SpeechMetricOut,
+)
+async def correct_turn_transcript(
+    session_id: uuid.UUID,
+    turn_id: uuid.UUID,
+    payload: TurnTranscriptUpdateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    ai_gateway: Annotated[AIGateway, Depends(get_interview_ai_gateway)],
+) -> SpeechMetricOut:
+    out = await edit_turn_transcript_and_recompute(
+        db=session,
+        settings=settings,
+        ai_gateway=ai_gateway,
+        user_id=current_user.id,
+        session_id=session_id,
+        turn_id=turn_id,
+        payload=payload,
+    )
+    await session.commit()
+    return out
+
+
+@router.get("/sessions/{session_id}/replay", response_model=InterviewReplayOut)
+async def get_interview_session_replay(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> InterviewReplayOut:
+    return await build_session_replay(db=session, user_id=current_user.id, session_id=session_id)
+
+
+@router.get("/sessions/{session_id}/replay/export")
+async def export_interview_session_replay(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> Response:
+    replay = await build_session_replay(db=session, user_id=current_user.id, session_id=session_id)
+    md = format_replay_markdown(replay)
+    return Response(
+        content=md,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="interview-replay-{session_id}.md"'},
+    )
+
+
+@router.post("/sessions/{session_id}/memories/capture", response_model=list[InterviewMemoryOut])
+async def capture_interview_memories(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[InterviewMemoryOut]:
+    out = await InterviewMemoryService(session, settings).capture_from_session(
+        user_id=current_user.id, session_id=session_id
+    )
+    await session.commit()
+    return out
+
+
+@router.get("/memories", response_model=list[InterviewMemoryOut])
+async def list_interview_memories(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    q: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> list[InterviewMemoryOut]:
+    return await InterviewMemoryService(session, settings).list_memories(
+        user_id=current_user.id, query_text=q, limit=limit
+    )
+
+
+@router.patch("/memories/{memory_id}", response_model=InterviewMemoryOut)
+async def update_interview_memory(
+    memory_id: uuid.UUID,
+    payload: InterviewMemoryUpdateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> InterviewMemoryOut:
+    out = await InterviewMemoryService(session, settings).update_memory(
+        user_id=current_user.id, memory_id=memory_id, payload=payload
+    )
+    await session.commit()
+    return out
+
+
+@router.delete("/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_interview_memory(
+    memory_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    await InterviewMemoryService(session, settings).delete_memory(
+        user_id=current_user.id, memory_id=memory_id
+    )
+    await session.commit()
+
+
+@router.delete("/memories", response_model=MemoryPurgeOut)
+async def purge_all_interview_memories(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> MemoryPurgeOut:
+    cnt = await InterviewMemoryService(session, settings).purge_all_memories(
+        user_id=current_user.id
+    )
+    await session.commit()
+    return MemoryPurgeOut(deleted_count=cnt)

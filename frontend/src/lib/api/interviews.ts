@@ -1,4 +1,4 @@
-import { apiRequest, apiUpload, getStoredAccessToken } from "./client";
+import { apiDownload, apiRequest, apiUpload, getStoredAccessToken } from "./client";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
@@ -262,6 +262,57 @@ export interface SystemDesignCheckResult {
   guidance: string;
 }
 
+export interface SpeechMetric {
+  id: string;
+  turn_id: string;
+  duration_seconds: number | null;
+  word_count: number;
+  estimated_wpm: number | null;
+  filler_word_count: number;
+  filler_words: Record<string, number>;
+  repeated_phrases: string[];
+  pause_duration_ms: number | null;
+  response_latency_ms: number | null;
+  transcript_edited: boolean;
+  measurement_source: string;
+  methodology_note: string;
+}
+
+export interface ReplayEvent {
+  id: string;
+  event_type: string;
+  turn_id: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface InterviewReplay {
+  session: InterviewSession;
+  speech_metrics: SpeechMetric[];
+  events: ReplayEvent[];
+  audio_artifact_count: number;
+  report_summary_md: string;
+  technical_score_est: number | null;
+  behavioral_score_est: number | null;
+  communication_score_est: number | null;
+  missed_concepts: string[];
+  disclaimer: string;
+}
+
+export interface InterviewMemory {
+  id: string;
+  source_session_id: string | null;
+  memory_type: string;
+  topic: string;
+  insight_text: string;
+  evidence_excerpt: string;
+  confidence: number;
+  user_verified: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface SessionCreatePayload {
   interview_type: InterviewType;
   mode: InterviewMode;
@@ -494,6 +545,67 @@ export const interviewsApi = {
     return apiRequest<SystemDesignCheckResult>("/api/v1/interviews/system-design/evaluate", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+
+  async correctTranscript(
+    sessionId: string,
+    turnId: string,
+    transcriptText: string
+  ): Promise<SpeechMetric> {
+    return apiRequest<SpeechMetric>(
+      `/api/v1/interviews/sessions/${sessionId}/turns/${turnId}/transcript`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ transcript_text: transcriptText }),
+      }
+    );
+  },
+
+  async getReplay(sessionId: string): Promise<InterviewReplay> {
+    return apiRequest<InterviewReplay>(`/api/v1/interviews/sessions/${sessionId}/replay`);
+  },
+
+  async exportReplayMarkdown(sessionId: string) {
+    return apiDownload(
+      `/api/v1/interviews/sessions/${sessionId}/replay/export`,
+      `interview-replay-${sessionId}.md`,
+      "GET"
+    );
+  },
+
+  async captureMemories(sessionId: string): Promise<InterviewMemory[]> {
+    return apiRequest<InterviewMemory[]>(
+      `/api/v1/interviews/sessions/${sessionId}/memories/capture`,
+      { method: "POST" }
+    );
+  },
+
+  async listMemories(query?: string, limit = 20): Promise<InterviewMemory[]> {
+    const sp = new URLSearchParams({ limit: String(limit) });
+    if (query?.trim()) sp.set("q", query.trim());
+    return apiRequest<InterviewMemory[]>(`/api/v1/interviews/memories?${sp.toString()}`);
+  },
+
+  async updateMemory(
+    memoryId: string,
+    payload: { topic?: string; insight_text?: string; user_verified?: boolean; is_active?: boolean }
+  ): Promise<InterviewMemory> {
+    return apiRequest<InterviewMemory>(`/api/v1/interviews/memories/${memoryId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteMemory(memoryId: string): Promise<void> {
+    return apiRequest<void>(`/api/v1/interviews/memories/${memoryId}`, {
+      method: "DELETE",
+    });
+  },
+
+  async purgeAllMemories(): Promise<{ deleted_count: number }> {
+    return apiRequest<{ deleted_count: number }>("/api/v1/interviews/memories", {
+      method: "DELETE",
     });
   },
 };
