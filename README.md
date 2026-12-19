@@ -100,3 +100,31 @@ Register → Create Profile → Upload Resume → ATS Analysis → Job Matching
 | [docs/SECURITY.md](file:///D:/careerpilot-ai/docs/SECURITY.md) | Security, privacy controls, threat model, and testing strategy |
 | [docs/DEVELOPMENT_ROADMAP.md](file:///D:/careerpilot-ai/docs/DEVELOPMENT_ROADMAP.md) | Phase-by-phase build roadmap, deployment topology, complexity & external service estimates |
 | [docs/PROJECT_STATUS.md](file:///D:/careerpilot-ai/docs/PROJECT_STATUS.md) | Living project tracker, milestone status, and architectural decision log |
+| [docs/INTERVIEW_ENGINE_ARCHITECTURE.md](file:///D:/careerpilot-ai/docs/INTERVIEW_ENGINE_ARCHITECTURE.md) | Phase 6 adaptive interview engine, 18 modes, truth guardrails & lifecycle |
+| [docs/VOICE_INTERVIEW_ARCHITECTURE.md](file:///D:/careerpilot-ai/docs/VOICE_INTERVIEW_ARCHITECTURE.md) | Modular STT/TTS gateways, WebSocket voice transport, Text Fallback & deferrals |
+| [docs/INTERVIEW_EVALUATION_RUBRICS.md](file:///D:/careerpilot-ai/docs/INTERVIEW_EVALUATION_RUBRICS.md) | Hybrid AI + deterministic rubrics, pacing telemetry & separated readiness metrics |
+| [docs/INTERVIEW_QUESTION_AUTHORING.md](file:///D:/careerpilot-ai/docs/INTERVIEW_QUESTION_AUTHORING.md) | Curated 310-question clean-room catalog & 13 public company packs |
+| [docs/AUDIO_PRIVACY_AND_RETENTION.md](file:///D:/careerpilot-ai/docs/AUDIO_PRIVACY_AND_RETENTION.md) | Strict opt-out consents, container magic-byte validation & deletion guarantees |
+
+---
+
+## Phase 6 Highlights & Local Startup Commands
+
+- **AI Interview Prep Studio (`/interviews`):** 310 clean-room questions across 31 categories, 18 interview modes (`en`, `hi`, `ta`), 9 personas, anti-gaming difficulty adaptation, Truth-Guarded Behavioral STAR Coach, interactive SVG System Design Studio, 13 Company Prep Packs with non-affiliation disclaimers, Session Replay & `.md` export, opt-in `pgvector` Interview Memory, and Readiness & Coaching Analytics linked directly to Coding, isolated SQL Sandbox, free resources, and Learning Roadmap tasks.
+- **Real-Time Voice Interviewer (`/voice-interview`):** Opt-out default microphone/recording consents, Vendor Cloud Speech disclosure banner, Web Speech API STT + editable transcript + `SpeechSynthesis` playback + Web Audio `AnalyserNode` meter + JWT-authenticated FastAPI WebSocket + instant Text Input Fallback. `gemini_live_enabled=false`, `local_stt_installed=false`, and `CODE_EXECUTION_ENABLED=false` remain enforced safely.
+
+### Exact Local Startup Commands
+
+```powershell
+# 1. Infrastructure (when Docker Desktop is started with healthy disk space)
+docker compose up -d postgres redis
+cd backend ; .venv\Scripts\python.exe -m alembic upgrade head
+
+# 2. Backend API (http://127.0.0.1:8000)
+cd D:\careerpilot-ai\backend
+D:\careerpilot-ai\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 3. Frontend Production Server (http://localhost:3000)
+cd D:\careerpilot-ai\frontend
+.\node_modules\.bin\next start -p 3000
+```

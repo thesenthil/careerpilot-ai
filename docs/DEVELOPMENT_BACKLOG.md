@@ -54,4 +54,7 @@ Delivered in full across `phase-5a-execution-gateway-db-complete` -> `phase-5g-c
 | Item | Delivery Status | Priority | Rationale / Plan |
 |---|---|---|---|
 | **Live Sandboxed Code Execution Worker (Judge0 CE / microVM)** | Adapter Ready / Worker Offline on WSL2 | Medium | Requires deploying Judge0 CE on a cgroup-v1 Linux VM / dedicated container host (see `docs/CODE_EXECUTION_ARCHITECTURE.md`) and setting `CODE_EXECUTION_ENABLED=true` + `JUDGE0_BASE_URL`. |
-| **Phase 6 Voice & Mock Interviews** | Pending | High | Authorized next milestone after explicit Phase 5 approval. |
+| **Phase 6 Voice & Mock Interviews (6A–6G)** | Implemented (Core) | High | Browser Web Speech STT + `SpeechSynthesis` TTS + JWT WS + `310` Qs (`en`/`hi`/`ta`) + Studios + Analytics + Cross-Module Integrations implemented on branch `feature/phase-6-ai-interview-voice`. |
+| **Gemini Live (`bidiGenerateContent`) Streaming** | Deferred | Medium | Free-tier configured key lacks bidirectional live audio session model; modular `SpeechToTextGateway` & `TextToSpeechGateway` interfaces remain ready. |
+| **Local Offline Speech (`faster-whisper` / `whisper.cpp`)** | Deferred | Medium | Deferred cleanly (`local_stt_installed=false`) due to critical `C:` disk space (`1.05 GB` free) and `15.72 GB` total RAM host budget. |
+| **Live PostgreSQL `0013` Migration + Live Docker PG E2E** | Pending Host Disk / Docker | High | Docker Desktop stopped & `C:` free space critical (`1.05 GB`); Phase 6 integration/security ran verified against offline SQLite async tests + live Gemini + temporary disposable SQLite E2E DB (`D:`). Re-run `alembic upgrade head` & live Docker tests once `C:` space is cleared. |

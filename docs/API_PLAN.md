@@ -181,3 +181,11 @@
   - `GET /api/v1/coding/assessments`, `POST /api/v1/coding/assessments`, `POST /api/v1/coding/assessments/{assessment_id}/start`
   - `GET /api/v1/coding/assessments/attempts`, `GET /api/v1/coding/assessments/attempts/{attempt_id}`, `PUT /api/v1/coding/assessments/attempts/{attempt_id}/autosave`, `POST /api/v1/coding/assessments/attempts/{attempt_id}/finalize`
   - `GET /api/v1/coding/adaptive-recommendations`, `POST /api/v1/coding/adaptive-recommendations/add-to-roadmap`, `GET /api/v1/coding/analytics`
+
+### Phase 6 — AI Interview Prep & Real-Time Voice (`interviews` router)
+- **Catalog & Company Packs:** `GET /api/v1/interviews/categories`, `GET /api/v1/interviews/personas`, `GET /api/v1/interviews/questions`, `GET /api/v1/interviews/questions/{id}` (`?hide_rubric_keys=true` redaction), `POST /api/v1/interviews/questions/custom`, `GET /api/v1/interviews/company-packs`
+- **Context & Lifecycle:** `POST /api/v1/interviews/context/preview`, `GET/POST /api/v1/interviews/sessions`, `GET /api/v1/interviews/sessions/{id}`, `POST /api/v1/interviews/sessions/{id}/start`, `pause`, `resume`, `cancel`, `POST /api/v1/interviews/sessions/{id}/turns` (`client_turn_id` idempotent), `PATCH /sessions/{id}/turns/{turn_id}/bookmark`
+- **Voice, WS & Opt-In Audio:** `GET /api/v1/interviews/voice/status`, `WS /api/v1/interviews/ws/{session_id}`, `POST /api/v1/interviews/sessions/{id}/audio`, `DELETE /api/v1/interviews/audio/{artifact_id}`, `DELETE /api/v1/interviews/audio`
+- **Specialized Studios:** `POST /api/v1/interviews/star-coach`, `GET /api/v1/interviews/system-design/scenarios`, `POST /api/v1/interviews/system-design/evaluate`
+- **Transcript Correction, Replay & Memory:** `PATCH /api/v1/interviews/sessions/{id}/turns/{turn_id}/transcript`, `GET /api/v1/interviews/sessions/{id}/replay`, `GET /api/v1/interviews/sessions/{id}/replay/export`, `POST /sessions/{id}/memories/capture`, `GET/PATCH/DELETE /api/v1/interviews/memories`
+- **Analytics & Cross-Module Integrations:** `GET /api/v1/interviews/analytics`, `POST /api/v1/interviews/sessions/{id}/confidence`, `GET /api/v1/interviews/sessions/{id}/coaching`, `POST /api/v1/interviews/sessions/{id}/add-to-roadmap`

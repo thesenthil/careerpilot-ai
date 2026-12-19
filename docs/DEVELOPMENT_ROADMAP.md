@@ -68,3 +68,4 @@ Users (Browser / Mic)
 | **Code Execution** | Self-hosted Judge0 CE Docker container | Judge0 CE on RapidAPI | Coding Interview Prep (Module 8) |
 | **GitHub Portfolio** | Public GitHub REST API (60 req/hr unauth, 5,000/hr free PAT) | GitHub OAuth App | GitHub Portfolio Analyzer |
 | **Job Feeds** | Manual JD paste/import + dev fixture seeds | Adzuna / JSearch APIs (free tiers exist) | Job Matching (Module 3) |
+| **AI Interviews & Real-Time Voice (Phase 6)** | Modular Web Speech STT + SpeechSynthesis TTS + JWT WS (`0013_phase6a_interviews`, 310 Qs, `en`/`hi`/`ta`) | Gemini Live `bidiGenerateContent` & local `faster-whisper`/`whisper.cpp` (`D:` storage once `C:` space is expanded) | Mock Interviews & Coaching (Phase 6 Complete) |

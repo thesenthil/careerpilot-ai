@@ -46,3 +46,4 @@
 | **Frontend Unit & Component** | `Vitest`, React Testing Library | Stores, constrained rich-text serializer, ATS diff UI, coding IDE state, theme toggle, voice fallback state machine. |
 | **End-to-End & Accessibility** | `Playwright`, `@axe-core/playwright` | Critical user journeys (Register → Profile → Resume/ATS → Job Match → Coding Run → Text/Mock Voice Interview → Dashboard) + WCAG AA contrast & keyboard checks. |
 | **Static Analysis & Supply Chain** | `ruff`, `mypy --strict`, `tsc --noEmit`, `eslint`, `pip-audit`, `npm audit` | Enforced on every phase milestone before creating a Git checkpoint. |
+| **Voice, Audio & Rubric Isolation (Phase 6)** | Opt-out consents, WebM/OGG/WAV/MP4/MP3 magic bytes, UUID paths, `<untrusted_answer>` prompt caps & assessment rubric redaction | Enforced cleanly across REST & JWT-authenticated WebSocket transport. See [AUDIO_PRIVACY_AND_RETENTION.md](AUDIO_PRIVACY_AND_RETENTION.md). |
