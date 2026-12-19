@@ -313,6 +313,129 @@ export interface InterviewMemory {
   updated_at: string;
 }
 
+export interface CategoryReadinessItem {
+  category: string;
+  answered_turns: number;
+  avg_score_est: number;
+  latest_score_est: number;
+  topic_coverage_pct: number;
+}
+
+export interface SessionTrendItem {
+  session_id: string;
+  date: string;
+  target_role: string;
+  interview_type: string;
+  mode: string;
+  technical_score_est: number;
+  behavioral_score_est: number;
+  communication_score_est: number;
+  self_reported_confidence: number | null;
+}
+
+export interface LanguageUsageItem {
+  language: string;
+  session_count: number;
+  answered_turns: number;
+}
+
+export interface InterviewAnalytics {
+  total_sessions: number;
+  completed_sessions: number;
+  total_answered_turns: number;
+  technical_readiness_est: number;
+  behavioral_star_est: number;
+  communication_pacing_est: number;
+  topic_coverage_pct: number;
+  self_reported_confidence_avg: number | null;
+  distinct_categories_practiced: number;
+  total_categories: number;
+  avg_wpm: number | null;
+  total_fillers: number;
+  speech_turns_measured: number;
+  mode_breakdown: Record<string, number>;
+  language_breakdown: LanguageUsageItem[];
+  category_breakdown: CategoryReadinessItem[];
+  recent_trend: SessionTrendItem[];
+  scoring_formulas: Record<string, string>;
+  limitations_notice: string;
+  next_recommendation: string;
+}
+
+export interface SessionConfidenceResult {
+  session_id: string;
+  self_reported_confidence: number;
+  note: string;
+}
+
+export interface RecommendedCodingItem {
+  slug: string;
+  title: string;
+  difficulty: string;
+  topic: string;
+  reason: string;
+  url_path: string;
+}
+
+export interface RecommendedSQLItem {
+  slug: string;
+  title: string;
+  difficulty: string;
+  category: string;
+  reason: string;
+  url_path: string;
+}
+
+export interface RecommendedResourceItem {
+  slug: string;
+  title: string;
+  provider_name: string;
+  url: string;
+  access_model: string;
+  reason: string;
+}
+
+export interface RoadmapTaskSuggestion {
+  title: string;
+  skill_slug: string;
+  task_type: string;
+  estimated_minutes: number;
+  description: string;
+  reason: string;
+}
+
+export interface PostInterviewCoaching {
+  session_id: string;
+  target_role: string;
+  interview_type: string;
+  technical_score_est: number;
+  behavioral_score_est: number;
+  communication_score_est: number;
+  self_reported_confidence: number | null;
+  weak_categories: string[];
+  missed_concepts: string[];
+  star_improvements: string[];
+  skill_gap_overlaps: string[];
+  coding_recommendations: RecommendedCodingItem[];
+  sql_recommendations: RecommendedSQLItem[];
+  resource_recommendations: RecommendedResourceItem[];
+  roadmap_task_suggestions: RoadmapTaskSuggestion[];
+  suggested_next_interview: string;
+  application_id: string | null;
+  progress_warning: string;
+  limitations_notice: string;
+}
+
+export interface AddInterviewToRoadmapResult {
+  roadmap_id: string;
+  roadmap_title: string;
+  task_id: string;
+  title: string;
+  task_status: string;
+  message: string;
+  progress_warning: string;
+}
+
 export interface SessionCreatePayload {
   interview_type: InterviewType;
   mode: InterviewMode;
@@ -607,5 +730,48 @@ export const interviewsApi = {
     return apiRequest<{ deleted_count: number }>("/api/v1/interviews/memories", {
       method: "DELETE",
     });
+  },
+
+  async getAnalytics(): Promise<InterviewAnalytics> {
+    return apiRequest<InterviewAnalytics>("/api/v1/interviews/analytics");
+  },
+
+  async setSessionConfidence(
+    sessionId: string,
+    confidence: number
+  ): Promise<SessionConfidenceResult> {
+    return apiRequest<SessionConfidenceResult>(
+      `/api/v1/interviews/sessions/${sessionId}/confidence`,
+      {
+        method: "POST",
+        body: JSON.stringify({ confidence }),
+      }
+    );
+  },
+
+  async getSessionCoaching(sessionId: string): Promise<PostInterviewCoaching> {
+    return apiRequest<PostInterviewCoaching>(
+      `/api/v1/interviews/sessions/${sessionId}/coaching`
+    );
+  },
+
+  async addCoachingToRoadmap(
+    sessionId: string,
+    payload: {
+      roadmap_id?: string | null;
+      title: string;
+      skill_slug?: string;
+      description?: string;
+      scheduled_date?: string | null;
+      estimated_minutes?: number;
+    }
+  ): Promise<AddInterviewToRoadmapResult> {
+    return apiRequest<AddInterviewToRoadmapResult>(
+      `/api/v1/interviews/sessions/${sessionId}/add-to-roadmap`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
   },
 };

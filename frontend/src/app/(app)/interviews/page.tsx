@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   BookOpen,
   Boxes,
   Brain,
@@ -14,6 +15,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CompanyPacksTab } from "@/components/interviews/company-packs-tab";
+import { ReadinessDashboardTab } from "@/components/interviews/readiness-dashboard-tab";
 import {
   InterviewMemoryTab,
   InterviewReplayTab,
@@ -45,7 +47,8 @@ type StudioTab =
   | "system_design"
   | "companies"
   | "replay"
-  | "memory";
+  | "memory"
+  | "analytics";
 
 function InterviewsStudioContent() {
   const searchParams = useSearchParams();
@@ -147,6 +150,7 @@ function InterviewsStudioContent() {
             ["companies", `Company Packs (${packs.length || 13})`, Building2],
             ["replay", "Replay & Speech Analytics", History],
             ["memory", "Interview Memory", Brain],
+            ["analytics", "Readiness & Coaching Analytics", BarChart3],
           ] as const
         ).map(([id, label, Icon]) => (
           <Button
@@ -241,8 +245,10 @@ function InterviewsStudioContent() {
           initialSessionId={activeSession?.id || null}
           voiceStatus={voiceStatus}
         />
-      ) : (
+      ) : activeTab === "memory" ? (
         <InterviewMemoryTab voiceStatus={voiceStatus} />
+      ) : (
+        <ReadinessDashboardTab initialSessionId={activeSession?.id || null} />
       )}
     </div>
   );

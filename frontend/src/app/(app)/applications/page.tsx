@@ -5,6 +5,8 @@ import {
   Download,
   ExternalLink,
   KanbanSquare,
+  MessageSquare,
+  Mic,
   Plus,
   Search,
   Sparkles,
@@ -616,6 +618,24 @@ export default function ApplicationsPage() {
               >
                 <Button size="sm">
                   <Sparkles className="h-3.5 w-3.5" /> Open Copilot for Role
+                </Button>
+              </Link>
+              <Link
+                href={`/interviews?tab=practice&applicationId=${selectedApp.id}${
+                  selectedApp.job_posting_id ? `&jobId=${selectedApp.job_posting_id}` : ""
+                }&role=${encodeURIComponent(selectedApp.role_title)}`}
+              >
+                <Button size="sm" variant="outline">
+                  <MessageSquare className="h-3.5 w-3.5" /> Practice Interview
+                </Button>
+              </Link>
+              <Link
+                href={`/voice-interview?applicationId=${selectedApp.id}${
+                  selectedApp.job_posting_id ? `&jobId=${selectedApp.job_posting_id}` : ""
+                }&role=${encodeURIComponent(selectedApp.role_title)}`}
+              >
+                <Button size="sm" variant="outline">
+                  <Mic className="h-3.5 w-3.5" /> Voice Mock
                 </Button>
               </Link>
               <Button

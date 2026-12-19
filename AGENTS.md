@@ -72,3 +72,18 @@ Before marking any phase complete:
 - **Backend:** `ruff check`, `mypy`, `pytest` (all unit & integration tests must pass with fake/mocked `AIGateway` and `Judge0Client` — **no live paid LLM calls in CI**).
 - **Frontend:** `tsc --noEmit`, `eslint`, `vitest run`, `next build` (must succeed cleanly).
 - **Schema/API:** Alembic migrations apply cleanly up and down; OpenAPI schema validates without warnings.
+
+---
+
+## 6. Mandatory GitHub Synchronization Workflow
+
+- Automatically commit verified implementation milestones and push completed checkpoints to the connected GitHub repository (`origin`: `https://github.com/thesenthil/careerpilot-ai.git`) on the active feature branch.
+- Work on appropriate feature branches (`feature/...`) and maintain clean, descriptive commit messages and traceable history.
+- Before every commit and push:
+  1. Run relevant backend (`ruff check`, `mypy`, `pytest`) and frontend (`tsc --noEmit`, `eslint`, `vitest run`, `next build` where applicable) tests and confirm the app remains runnable.
+  2. Update `docs/PROJECT_STATUS.md`, `docs/DEVELOPMENT_BACKLOG.md` (when applicable), and technical documentation cleanly.
+  3. Review `git status` and `git diff --check`, and verify no `.env`, API keys, tokens, passwords, private user data, resumes, audio recordings, model weights, virtual environments, `node_modules`, or build caches are staged.
+- After pushing, verify remote synchronization via `git rev-parse HEAD`, `git ls-remote --heads origin <branch>`, and `git status -sb`.
+- Preserve existing user changes, never rewrite remote history, and **never** use `git push --force`, `git push --force-with-lease`, or destructive resets.
+- **Never** automatically merge feature branches into `main` or `master` without explicit user approval.
+- Apply this workflow permanently across Phase 6, Phase 7, Phase 8, feature additions, bug fixes, UI updates, documentation updates, security patches, performance work, and approved maintenance.

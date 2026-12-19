@@ -27,6 +27,12 @@ from app.core.exceptions import NotFoundError
 from app.core.security import get_current_user
 from app.modules.auth.models import User
 from app.modules.auth.repository import AuthRepository
+from app.modules.interviews.analytics_integrations import (
+    add_interview_coaching_to_roadmap,
+    build_interview_analytics,
+    build_post_interview_coaching,
+    update_session_confidence,
+)
 from app.modules.interviews.catalog.seeder import ensure_interview_catalog_seeded
 from app.modules.interviews.company_packs import (
     SYSTEM_DESIGN_SCENARIOS,
@@ -52,6 +58,8 @@ from app.modules.interviews.repository import (
     InterviewSessionRepository,
 )
 from app.modules.interviews.schemas import (
+    AddInterviewCoachingToRoadmapOut,
+    AddInterviewCoachingToRoadmapRequest,
     AudioArtifactOut,
     AudioPurgeOut,
     CategoryOut,
@@ -59,6 +67,7 @@ from app.modules.interviews.schemas import (
     ContextPreviewRequest,
     CustomQuestionCreateRequest,
     GroundedContextOut,
+    InterviewAnalyticsOut,
     InterviewMemoryOut,
     InterviewMemoryUpdateRequest,
     InterviewReplayOut,
@@ -67,10 +76,13 @@ from app.modules.interviews.schemas import (
     InterviewTurnOut,
     MemoryPurgeOut,
     PersonaOut,
+    PostInterviewCoachingOut,
     QuestionDetailOut,
     QuestionListOut,
     QuestionSummaryOut,
     RubricOut,
+    SessionConfidenceOut,
+    SessionConfidenceRequest,
     SessionCreateRequest,
     SessionTurnSubmitRequest,
     SpeechMetricOut,
@@ -808,3 +820,74 @@ async def purge_all_interview_memories(
     )
     await session.commit()
     return MemoryPurgeOut(deleted_count=cnt)
+
+
+# --- Phase 6F: Readiness Analytics, Confidence & Cross-Module Coaching ---
+
+
+@router.get("/analytics", response_model=InterviewAnalyticsOut)
+async def get_interview_analytics(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> InterviewAnalyticsOut:
+    await ensure_interview_catalog_seeded(session)
+    out = await build_interview_analytics(db=session, user_id=current_user.id)
+    await session.commit()
+    return out
+
+
+@router.post("/sessions/{session_id}/confidence", response_model=SessionConfidenceOut)
+async def set_session_self_confidence(
+    session_id: uuid.UUID,
+    payload: SessionConfidenceRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> SessionConfidenceOut:
+    out = await update_session_confidence(
+        db=session,
+        user_id=current_user.id,
+        session_id=session_id,
+        confidence=payload.confidence,
+    )
+    await session.commit()
+    return out
+
+
+@router.get("/sessions/{session_id}/coaching", response_model=PostInterviewCoachingOut)
+async def get_post_interview_coaching(
+    session_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> PostInterviewCoachingOut:
+    out = await build_post_interview_coaching(
+        db=session,
+        settings=settings,
+        user_id=current_user.id,
+        session_id=session_id,
+    )
+    await session.commit()
+    return out
+
+
+@router.post(
+    "/sessions/{session_id}/add-to-roadmap",
+    response_model=AddInterviewCoachingToRoadmapOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_session_coaching_to_roadmap(
+    session_id: uuid.UUID,
+    payload: AddInterviewCoachingToRoadmapRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AddInterviewCoachingToRoadmapOut:
+    out = await add_interview_coaching_to_roadmap(
+        db=session,
+        settings=settings,
+        user_id=current_user.id,
+        session_id=session_id,
+        payload=payload,
+    )
+    await session.commit()
+    return out

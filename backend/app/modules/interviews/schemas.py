@@ -471,3 +471,142 @@ class InterviewMemoryUpdateRequest(BaseModel):
 
 class MemoryPurgeOut(BaseModel):
     deleted_count: int
+
+
+# --- Phase 6F: Readiness Analytics, Confidence & Cross-Module Coaching ---
+
+
+class CategoryReadinessItem(BaseModel):
+    category: str
+    answered_turns: int
+    avg_score_est: float
+    latest_score_est: float
+    topic_coverage_pct: float
+
+
+class SessionTrendItem(BaseModel):
+    session_id: uuid.UUID
+    date: str
+    target_role: str
+    interview_type: str
+    mode: str
+    technical_score_est: float
+    behavioral_score_est: float
+    communication_score_est: float
+    self_reported_confidence: int | None = None
+
+
+class LanguageUsageItem(BaseModel):
+    language: str
+    session_count: int
+    answered_turns: int
+
+
+class InterviewAnalyticsOut(BaseModel):
+    total_sessions: int
+    completed_sessions: int
+    total_answered_turns: int
+    technical_readiness_est: float
+    behavioral_star_est: float
+    communication_pacing_est: float
+    topic_coverage_pct: float
+    self_reported_confidence_avg: float | None = None
+    distinct_categories_practiced: int
+    total_categories: int
+    avg_wpm: float | None = None
+    total_fillers: int
+    speech_turns_measured: int
+    mode_breakdown: dict[str, int]
+    language_breakdown: list[LanguageUsageItem]
+    category_breakdown: list[CategoryReadinessItem]
+    recent_trend: list[SessionTrendItem]
+    scoring_formulas: dict[str, str]
+    limitations_notice: str
+    next_recommendation: str
+
+
+class SessionConfidenceRequest(BaseModel):
+    confidence: int = Field(ge=1, le=5)
+
+
+class SessionConfidenceOut(BaseModel):
+    session_id: uuid.UUID
+    self_reported_confidence: int
+    note: str
+
+
+class RecommendedCodingItem(BaseModel):
+    slug: str
+    title: str
+    difficulty: str
+    topic: str
+    reason: str
+    url_path: str
+
+
+class RecommendedSQLItem(BaseModel):
+    slug: str
+    title: str
+    difficulty: str
+    category: str
+    reason: str
+    url_path: str
+
+
+class RecommendedResourceItem(BaseModel):
+    slug: str
+    title: str
+    provider_name: str
+    url: str
+    access_model: str
+    reason: str
+
+
+class RoadmapTaskSuggestionOut(BaseModel):
+    title: str
+    skill_slug: str
+    task_type: str
+    estimated_minutes: int
+    description: str
+    reason: str
+
+
+class PostInterviewCoachingOut(BaseModel):
+    session_id: uuid.UUID
+    target_role: str
+    interview_type: str
+    technical_score_est: float
+    behavioral_score_est: float
+    communication_score_est: float
+    self_reported_confidence: int | None = None
+    weak_categories: list[str]
+    missed_concepts: list[str]
+    star_improvements: list[str]
+    skill_gap_overlaps: list[str]
+    coding_recommendations: list[RecommendedCodingItem]
+    sql_recommendations: list[RecommendedSQLItem]
+    resource_recommendations: list[RecommendedResourceItem]
+    roadmap_task_suggestions: list[RoadmapTaskSuggestionOut]
+    suggested_next_interview: str
+    application_id: uuid.UUID | None = None
+    progress_warning: str
+    limitations_notice: str
+
+
+class AddInterviewCoachingToRoadmapRequest(BaseModel):
+    roadmap_id: uuid.UUID | None = None
+    title: str = Field(min_length=3, max_length=220)
+    skill_slug: str = Field(default="interview-prep", max_length=80)
+    description: str = Field(default="", max_length=1200)
+    scheduled_date: str | None = Field(default=None, max_length=20)
+    estimated_minutes: int = Field(default=45, ge=10, le=240)
+
+
+class AddInterviewCoachingToRoadmapOut(BaseModel):
+    roadmap_id: uuid.UUID
+    roadmap_title: str
+    task_id: uuid.UUID
+    title: str
+    task_status: str
+    message: str
+    progress_warning: str
